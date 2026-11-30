@@ -57,7 +57,12 @@ class Login extends Component
         RateLimiter::clear($this->throttleKey());
         session()->regenerate();
 
-        $this->redirect(route('dashboard'), navigate: true);
+        // O painel admin só aceita quem tem papel de acesso; usuário recém-
+        // logado sem papel (ainda sem acesso liberado) vai pro site, em vez
+        // de cair num 403 do /dashboard.
+        $destination = $user->hasAnyRole(['Super Administrador', 'Administrador', 'Defensor']) ? 'dashboard' : 'inicio';
+
+        $this->redirect(route($destination), navigate: true);
     }
 
     private function statusDeniedMessage(UserStatus $status): string

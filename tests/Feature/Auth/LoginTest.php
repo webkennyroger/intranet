@@ -3,9 +3,10 @@
 use App\Enums\UserStatus;
 use App\Livewire\Site\Auth\Login;
 use App\Models\User;
+use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-test('a user with correct credentials and active status can log in', function () {
+test('a user with correct credentials and active status can log in and lands on the site when they have no admin role', function () {
     $user = User::factory()->create([
         'email' => 'ana@defensoria.am.gov.br',
         'password' => bcrypt('senha-correta'),
@@ -16,9 +17,24 @@ test('a user with correct credentials and active status can log in', function ()
         ->set('email', $user->email)
         ->set('password', 'senha-correta')
         ->call('submit')
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('inicio'));
 
     $this->assertAuthenticatedAs($user);
+});
+
+test('a user with an admin role lands on the admin dashboard after login', function () {
+    $this->seed(AclSeeder::class);
+    $user = User::factory()->create([
+        'password' => bcrypt('senha-correta'),
+        'status' => UserStatus::Active,
+    ]);
+    $user->assignRole('Administrador');
+
+    Livewire::test(Login::class)
+        ->set('email', $user->email)
+        ->set('password', 'senha-correta')
+        ->call('submit')
+        ->assertRedirect(route('dashboard'));
 });
 
 test('logging in records the last login timestamp', function () {
