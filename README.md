@@ -28,7 +28,7 @@ Todas as rotas exigem login; a única pública é `/login`. A raiz (`/`) redirec
 
 | Camada | Tecnologia |
 | --- | --- |
-| Backend | PHP 8.3+ (8.4 no Docker), Laravel 13 |
+| Backend | PHP 8.5+, Laravel 13 |
 | Interface | Livewire 4 (componentes de classe, islands, `#[Computed]`), Alpine.js (embutido no Livewire) |
 | Front-end | Tailwind CSS 4 + Vite 8, FontAwesome 6.4 (via CDN), editor TipTap 2 |
 | Permissões | spatie/laravel-permission 8 |
@@ -95,7 +95,7 @@ SQLite em `database/database.sqlite`. O schema vive em `database/schema/sqlite-s
 
 ## Como rodar localmente
 
-Requisitos: PHP 8.3+ com a extensão SQLite e as exigidas pelas dependências (o `Dockerfile` instala `gd`, `zip`, `intl`, `bcmath`, `opcache` e `exif`), Composer e Node (o repositório indica Node 24 em `.nvmrc`; o build do Docker usa Node 22).
+Requisitos: PHP 8.5+ com a extensão SQLite e as exigidas pelas dependências (o `Dockerfile` instala `gd`, `zip`, `intl`, `bcmath`, `opcache` e `exif`), Composer e Node (o repositório indica Node 24 em `.nvmrc`; o build do Docker usa Node 22).
 
 1. Instale tudo (dependências PHP e JS, `.env`, chave, banco e build do front-end):
 
@@ -137,7 +137,7 @@ Executa `config:clear` e `php artisan test` (suítes `Feature` e `Browser`, com 
 
 ## Deploy com Docker
 
-A imagem (`Dockerfile`, multi-stage) compila o front-end com Node 22 e roda PHP 8.4-FPM + Nginx sob Supervisor, na porta 80 do container (publicada em `8080` pelo `docker-compose.yml`). O `docker/entrypoint.sh` cria a estrutura de `storage`, o arquivo SQLite, o `storage:link`, roda `migrate --force` e gera os caches de config, rotas, views e eventos a cada start.
+A imagem (`Dockerfile`, multi-stage) compila o front-end com Node 22 e roda PHP 8.5-FPM + Nginx sob Supervisor, na porta 80 do container (publicada em `8080` pelo `docker-compose.yml`). O `docker/entrypoint.sh` cria a estrutura de `storage`, o arquivo SQLite, o `storage:link`, roda `migrate --force` e gera os caches de config, rotas, views e eventos a cada start.
 
 1. Copie o arquivo de ambiente e preencha (nunca commite o `.env.docker`):
 

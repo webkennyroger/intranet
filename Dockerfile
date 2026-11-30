@@ -17,7 +17,7 @@ COPY . .
 RUN npm run build
 
 # ---- 3) Imagem final: PHP-FPM + Nginx ----
-FROM php:8.4-fpm-alpine AS app
+FROM php:8.5-fpm-alpine AS app
 
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 # sqlite: o CLI é usado pelo Laravel para carregar o dump de schema no 1º start.
