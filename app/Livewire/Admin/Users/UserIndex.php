@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Users;
 use App\Enums\UserStatus;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -13,7 +14,8 @@ use Spatie\Permission\Models\Role;
 
 /**
  * Tela admin "Usuários": lista os usuários cadastrados, com busca, troca
- * de papel (role), bloqueio/desbloqueio e exclusão.
+ * de papel (role), bloqueio/desbloqueio, exclusão e restauração de
+ * usuários excluídos.
  */
 class UserIndex extends Component
 {
@@ -23,6 +25,8 @@ class UserIndex extends Component
 
     public string $search = '';
 
+    public bool $showTrashed = false;
+
     /** @var array<int, string> */
     public array $roleChoice = [];
 
@@ -30,6 +34,12 @@ class UserIndex extends Component
     public array $selected = [];
 
     public function updatedSearch(): void
+    {
+        $this->resetPage();
+        $this->selected = [];
+    }
+
+    public function updatedShowTrashed(): void
     {
         $this->resetPage();
         $this->selected = [];
@@ -45,6 +55,11 @@ class UserIndex extends Component
     public function edit(int $userId): void
     {
         $this->editingUserId = $userId;
+    }
+
+    public function closeForm(): void
+    {
+        $this->editingUserId = null;
     }
 
     public function changeRole(int $userId): void
@@ -96,8 +111,32 @@ class UserIndex extends Component
 
         $name = $user->name;
         $user->delete();
+        $this->revokeAccess($user);
         ActivityLogger::deleted($user);
         $this->dispatch('toast', title: 'Usuário', message: "Usuário {$name} excluído com sucesso.", variant: 'danger');
+    }
+
+    /**
+     * Traz de volta um usuário excluído (soft delete). O e-mail e o nome de
+     * usuário dele podem ter sido cadastrados de novo depois da exclusão
+     * (os índices únicos só valem entre contas ativas), então a restauração é
+     * recusada se algum dos dois já pertencer a um usuário ativo.
+     */
+    public function restore(int $userId): void
+    {
+        abort_unless(auth()->user()->can('users.update'), 403);
+
+        $user = User::onlyTrashed()->findOrFail($userId);
+
+        if (User::where('email', $user->email)->orWhere('username', $user->username)->exists()) {
+            $this->addError('restore', "Não é possível restaurar {$user->name}: o e-mail ou o nome de usuário já pertence a outro usuário ativo.");
+
+            return;
+        }
+
+        $user->restore();
+        ActivityLogger::activated($user, "Usuário \"{$user->name}\" restaurado(a)");
+        $this->dispatch('toast', title: 'Usuário', message: "Usuário {$user->name} restaurado com sucesso.", variant: 'success');
     }
 
     public function toggleBlock(int $userId): void
@@ -125,6 +164,10 @@ class UserIndex extends Component
         $user->update([
             'status' => $willBeActive ? UserStatus::Active : UserStatus::Blocked,
         ]);
+
+        if (! $willBeActive) {
+            $this->revokeAccess($user);
+        }
 
         $willBeActive ? ActivityLogger::activated($user) : ActivityLogger::deactivated($user);
         $this->dispatch('toast', title: 'Usuário', message: $willBeActive ? "Usuário {$user->name} desbloqueado." : "Usuário {$user->name} bloqueado.", variant: $willBeActive ? 'success' : 'warning');
@@ -171,6 +214,7 @@ class UserIndex extends Component
             }
 
             $user->update(['status' => UserStatus::Blocked]);
+            $this->revokeAccess($user);
             ActivityLogger::deactivated($user);
             $blocked++;
         }
@@ -216,6 +260,7 @@ class UserIndex extends Component
             }
 
             $user->delete();
+            $this->revokeAccess($user);
             ActivityLogger::deleted($user);
             $deleted++;
         }
@@ -234,6 +279,7 @@ class UserIndex extends Component
     public function users()
     {
         $users = User::with('roles')
+            ->when($this->showTrashed, fn ($query) => $query->onlyTrashed())
             ->when($this->search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('name', 'like', "%{$this->search}%")
                 ->orWhere('email', 'like', "%{$this->search}%")))
@@ -264,5 +310,21 @@ class UserIndex extends Component
         return view('livewire.admin.users.user-index', [
             'editingUser' => $this->editingUserId ? User::find($this->editingUserId) : null,
         ])->layout('layouts.admin', ['title' => 'Usuários']);
+    }
+
+    /**
+     * Derruba na hora o acesso de um usuário bloqueado ou excluído: apaga as
+     * sessões dele na tabela do driver de sessão "database" (a conexão e o
+     * nome vêm de config/session.php) e zera o token do "lembrar-me", senão
+     * ele continuaria logado até a sessão expirar.
+     */
+    private function revokeAccess(User $user): void
+    {
+        DB::connection(config('session.connection'))
+            ->table(config('session.table'))
+            ->where('user_id', $user->id)
+            ->delete();
+
+        $user->forceFill(['remember_token' => null])->save();
     }
 }

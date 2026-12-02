@@ -182,6 +182,31 @@ test('search filters the user list by name or email', function () {
         ->assertDontSee('Marcos Lima');
 });
 
+test('a search with no match shows the empty message', function () {
+    $this->seed(AclSeeder::class);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('Super Administrador');
+
+    $this->actingAs($admin);
+
+    Livewire::test(UserIndex::class)
+        ->set('search', 'ninguem-com-este-nome')
+        ->assertSee('Nenhum usuário encontrado.');
+});
+
+test('the list shows the last access of each user as day/month/year and time', function () {
+    $this->seed(AclSeeder::class);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('Super Administrador');
+    User::factory()->create(['last_login_at' => '2026-03-05 14:30:00']);
+
+    $this->actingAs($admin);
+
+    Livewire::test(UserIndex::class)->assertSee('05/03/2026 14:30');
+});
+
 test('changing the role via the inline select updates the user role', function () {
     $this->seed(AclSeeder::class);
 
