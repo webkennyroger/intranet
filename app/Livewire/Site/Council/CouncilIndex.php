@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Site\Council;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\CouncilProcess;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithoutUrlPagination;
@@ -19,7 +22,7 @@ use Livewire\WithPagination;
  */
 class CouncilIndex extends Component
 {
-    use WithoutUrlPagination, WithPagination;
+    use ClampsPagination, WithoutUrlPagination, WithPagination;
 
     public string $search = '';
 
@@ -37,23 +40,23 @@ class CouncilIndex extends Component
      * Isolada num island (ver council-index.blade.php): precisa estar
      * acessível via $this-> porque islands não têm acesso a variáveis de
      * view vindas de fora deles, só a propriedades/métodos do componente.
+     *
+     * @return LengthAwarePaginator<int, CouncilProcess>
      */
     #[Computed]
-    public function processes()
+    public function processes(): LengthAwarePaginator
     {
-        return CouncilProcess::where('is_published', true)
-            ->when($this->search !== '', fn ($query) => $query->where('sei_number', 'like', "%{$this->search}%")
-                ->orWhere('subject', 'like', "%{$this->search}%")
-                ->orWhere('assigned_to', 'like', "%{$this->search}%")
-                ->orWhere('interested_party', 'like', "%{$this->search}%"))
-            ->orderByDesc('sei_number')
-            ->paginate(10);
+        return $this->paginateClamped(
+            CouncilProcess::published()
+                ->when($this->search !== '', fn (Builder $query) => $query->search($this->search))
+                ->orderByDesc('sei_number')
+        );
     }
 
     public function render()
     {
         return view('livewire.site.council.council-index', [
-            'totalProcesses' => CouncilProcess::where('is_published', true)->count(),
+            'totalProcesses' => CouncilProcess::published()->count(),
         ]);
     }
 }

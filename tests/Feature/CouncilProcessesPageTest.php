@@ -5,6 +5,20 @@ use App\Models\CouncilProcess;
 use App\Models\User;
 use Livewire\Livewire;
 
+test('a guest is redirected to login from the council page', function () {
+    $this->get(route('council.index'))->assertRedirect(route('login'));
+});
+
+test('the council page opened by a logged-in user lists only the published processes', function () {
+    $user = User::factory()->create();
+    CouncilProcess::factory()->create(['subject' => 'Processo Publicado']);
+    CouncilProcess::factory()->unpublished()->create(['subject' => 'Processo Rascunho']);
+
+    $this->actingAs($user)->get(route('council.index'))
+        ->assertSee('Processo Publicado')
+        ->assertDontSee('Processo Rascunho');
+});
+
 test('the processes section only shows published processes', function () {
     $user = User::factory()->create();
     CouncilProcess::factory()->create(['sei_number' => '2025.0.000000001-0', 'subject' => 'Processo Publicado', 'is_published' => true]);
@@ -27,7 +41,8 @@ test('a process with an external url renders the sei number as a link that opens
     test()->actingAs($user);
     Livewire::test(CouncilIndex::class)
         ->assertSee('href="https://sei.mt.gov.br/processo/abc"', false)
-        ->assertSee('target="_blank"', false);
+        ->assertSee('target="_blank"', false)
+        ->assertSee('rel="noopener noreferrer"', false);
 });
 
 test('a process without an external url renders its sei number as plain text, not a link', function () {
@@ -80,6 +95,27 @@ test('clearing the filter resets the search field', function () {
         ->set('search', 'algo')
         ->call('clearFilters')
         ->assertSet('search', '');
+});
+
+test('a process unpublished while the reader is on the last page makes the list go back instead of showing it empty', function () {
+    test()->actingAs(User::factory()->create());
+    $processes = CouncilProcess::factory()
+        ->count(11)
+        ->sequence(fn ($sequence) => ['sei_number' => '2025.0.'.str_pad((string) $sequence->index, 9, '0', STR_PAD_LEFT).'-0'])
+        ->create();
+    $lastOnPageTwo = $processes->first();
+
+    $component = Livewire::test(CouncilIndex::class)
+        ->call('gotoPage', 2)
+        ->assertSet('paginators.page', 2)
+        ->assertSee($lastOnPageTwo->sei_number);
+
+    $lastOnPageTwo->update(['is_published' => false]);
+
+    $component->call('$refresh')
+        ->assertSet('paginators.page', 1)
+        ->assertSee($processes->last()->sei_number)
+        ->assertDontSee('Nenhum processo cadastrado por enquanto.');
 });
 
 test('the council page only shows the processes section, with no members section', function () {

@@ -7,6 +7,8 @@ use App\Models\BirthdayBanner;
 use App\Models\Event;
 use App\Models\PhotoAlbum;
 use App\Models\Video;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
@@ -14,8 +16,9 @@ use Livewire\Component;
 /**
  * Página Início: portal de notícias da intranet. Reúne a manchete e os
  * destaques do Mural, o feed de últimas notícias, a galeria de álbuns de
- * fotos e vídeos, o próximo evento publicado e os aniversariantes do mês —
- * tudo puxado dos mesmos dados geridos no admin, sem conteúdo fixo/fake.
+ * fotos e vídeos, os próximos eventos publicados e o banner de aniversariantes
+ * do mês — tudo puxado dos mesmos dados geridos no admin, sem conteúdo
+ * fixo/fake.
  */
 class HomeIndex extends Component
 {
@@ -43,10 +46,13 @@ class HomeIndex extends Component
         }
     }
 
-    public function render()
+    public function render(): View
     {
+        $userId = auth()->id();
+
         $articles = Article::published()
-            ->with(['categories', 'author'])
+            ->withLikeState($userId)
+            ->with('categories')
             ->latest('published_at')
             ->take(17)
             ->get();
@@ -54,7 +60,8 @@ class HomeIndex extends Component
         $headline = $articles->first();
 
         $photoAlbums = PhotoAlbum::where('is_published', true)
-            ->withCount('photos')
+            ->withCount(['photos', 'likedByUsers'])
+            ->withExists(['likedByUsers as is_liked' => fn (Builder $likes) => $likes->where('users.id', $userId)])
             ->latest('event_date')
             ->take(12)
             ->get();
@@ -74,17 +81,22 @@ class HomeIndex extends Component
         // "Em Destaque": sempre 1 de cada origem (Notícia, Mural, próximo
         // Evento e álbum de Fotos mais recente), não as últimas matérias
         // quaisquer — pedido explícito pra misturar essas seções no mesmo
-        // card, cada uma com sua própria foto.
+        // card, cada uma com sua própria foto. Uma matéria nunca aparece em
+        // dois cards: a manchete não volta como "Notícia" e a "Notícia" não
+        // volta como "Mural" (uma matéria pode estar nas duas categorias).
         $destaqueNews = Article::published()
-            ->with(['categories', 'author'])
+            ->withLikeState($userId)
+            ->with('categories')
             ->whereHas('categories', fn ($q) => $q->where('slug', 'noticia'))
+            ->where('id', '!=', $headline?->id)
             ->latest('published_at')
             ->first();
 
         $destaqueMural = Article::published()
-            ->with(['categories', 'author'])
+            ->withLikeState($userId)
+            ->with('categories')
             ->whereHas('categories', fn ($q) => $q->where('slug', 'mural'))
-            ->where('id', '!=', $headline?->id)
+            ->whereNotIn('id', collect([$headline?->id, $destaqueNews?->id])->filter())
             ->latest('published_at')
             ->first();
 
@@ -106,8 +118,8 @@ class HomeIndex extends Component
                 'date' => $destaqueNews->published_at,
                 'color' => $destaqueNews->categories->first()?->color ?? '#0C4A34',
                 'views' => $destaqueNews->views_count,
-                'likes' => $destaqueNews->likedByUsers()->count(),
-                'isLiked' => $destaqueNews->isLikedBy(auth()->user()),
+                'likes' => $destaqueNews->liked_by_users_count,
+                'isLiked' => $destaqueNews->is_liked,
                 'likeId' => $destaqueNews->id,
             ] : null,
             $destaqueMural ? [
@@ -119,8 +131,8 @@ class HomeIndex extends Component
                 'date' => $destaqueMural->published_at,
                 'color' => $destaqueMural->categories->first()?->color ?? '#0C4A34',
                 'views' => $destaqueMural->views_count,
-                'likes' => $destaqueMural->likedByUsers()->count(),
-                'isLiked' => $destaqueMural->isLikedBy(auth()->user()),
+                'likes' => $destaqueMural->liked_by_users_count,
+                'isLiked' => $destaqueMural->is_liked,
                 'likeId' => $destaqueMural->id,
             ] : null,
             $nextEvent ? [
@@ -145,8 +157,8 @@ class HomeIndex extends Component
                 'date' => $destaqueAlbum->event_date,
                 'color' => '#2563EB',
                 'views' => $destaqueAlbum->views_count,
-                'likes' => $destaqueAlbum->likedByUsers()->count(),
-                'isLiked' => $destaqueAlbum->isLikedBy(auth()->user()),
+                'likes' => $destaqueAlbum->liked_by_users_count,
+                'isLiked' => $destaqueAlbum->is_liked,
                 'likeId' => $destaqueAlbum->id,
             ] : null,
         ])->filter()->values();
@@ -160,7 +172,6 @@ class HomeIndex extends Component
             'highlighted' => $highlighted,
             'latestNewsSlides' => $this->chunkIntoSlides($latestNews),
             'gallerySlides' => $this->chunkIntoSlides($this->galleryItems($photoAlbums, $videos)),
-            'nextEvent' => $nextEvent,
             'upcomingEvents' => $upcomingEvents,
             'birthdayBanner' => $birthdayBanner,
         ])->layout('layouts.app', ['title' => 'Início']);

@@ -31,3 +31,11 @@ test('the admin header has no search box', function () {
 
     $response->assertDontSeeHtml('placeholder="Buscar..."');
 });
+
+test('the site header has a search icon link that reaches the search page on small screens', function () {
+    actingAsRole('Defensor');
+
+    $html = $this->get(route('inicio'))->assertOk()->getContent();
+
+    expect($html)->toContain('href="'.route('search').'" aria-label="Buscar" class="md:hidden');
+});

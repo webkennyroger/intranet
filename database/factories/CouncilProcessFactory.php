@@ -26,4 +26,12 @@ class CouncilProcessFactory extends Factory
             'is_published' => true,
         ];
     }
+
+    /**
+     * Rascunho: o processo existe só no admin, a página pública não o mostra.
+     */
+    public function unpublished(): static
+    {
+        return $this->state(fn (array $attributes): array => ['is_published' => false]);
+    }
 }

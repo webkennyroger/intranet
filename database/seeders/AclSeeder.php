@@ -47,7 +47,7 @@ class AclSeeder extends Seeder
             ],
 
             'Defensor' => [
-                'description' => 'Gerencia os membros e os processos exibidos na página do Conselho Superior.',
+                'description' => 'Gerencia os processos exibidos na página do Conselho Superior.',
                 'permissions' => self::crudFor(['council']),
             ],
         ];

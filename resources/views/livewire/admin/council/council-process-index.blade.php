@@ -1,19 +1,19 @@
 {{--
 Tela de gestão do Conselho Superior (admin): processos SEI do conselho
-(busca, criar, editar, publicar/despublicar, excluir). Os membros exibidos
-na página pública não têm cadastro aqui — são os usuários com o papel
-"Defensor", atribuído em Usuários & Acessos.
+(busca, criar, editar, publicar/despublicar, excluir).
 --}}
 <div class="space-y-6">
     <!-- Cabeçalho da Página -->
     <x-admin.page-header icon="user-tie" title="Conselho Superior"
         subtitle="Gerencie os processos exibidos na página do Conselho Superior." :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Conselho Superior']]">
-        <x-slot:actions>
-            <x-ui.button wire:click="closeProcessForm"
-                x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'council-process-form' }))">
-                Novo processo
-            </x-ui.button>
-        </x-slot:actions>
+        @can('council.create')
+            <x-slot:actions>
+                <x-ui.button wire:click="closeProcessForm"
+                    x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'council-process-form' }))">
+                    Novo processo
+                </x-ui.button>
+            </x-slot:actions>
+        @endcan
     </x-admin.page-header>
 
     <div class="space-y-4">
@@ -79,7 +79,7 @@ na página pública não têm cadastro aqui — são os usuários com o papel
             @endif
 
             @if ($this->processes->isEmpty())
-                <x-ui.empty-state title="Nenhum processo cadastrado ainda." icon="folder" />
+                <x-ui.empty-state :title="$this->processSearch !== '' ? 'Nenhum processo encontrado para essa busca.' : 'Nenhum processo cadastrado ainda.'" icon="folder" />
             @else
                 <x-ui.data-table selectable>
                     <x-slot:header>
@@ -100,7 +100,7 @@ na página pública não têm cadastro aqui — são os usuários com o papel
                                 value="{{ $process->id }}" /></td>
                         <td class="px-6 py-3 whitespace-nowrap">
                             @if ($process->external_url)
-                                <a href="{{ $process->external_url }}" target="_blank"
+                                <a href="{{ $process->external_url }}" target="_blank" rel="noopener noreferrer"
                                     class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition hover:brightness-95"
                                     style="background-color: var(--admin-primary-light, var(--brand-primary-light, #0C4A341a)); color: var(--admin-primary-dark, var(--brand-primary, #0C4A34));">
                                     {{ $process->sei_number }}
@@ -118,15 +118,15 @@ na página pública não têm cadastro aqui — são os usuários com o papel
                         <td class="px-6 py-3" style="color: var(--text-secondary);">{{ $process->interested_party }}</td>
                         <td class="px-6 py-3"><x-ui.badge :variant="$process->is_published ? 'success' : 'warning'">{{ $process->is_published ? 'Publicado' : 'Rascunho' }}</x-ui.badge></td>
                         <td class="px-6 py-3 space-x-2 whitespace-nowrap">
-                            <x-ui.tooltip text="Editar">
-                                <button wire:click="editProcess({{ $process->id }})"
-                                    x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'council-process-form' }))"
-                                    class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95"
-                                    style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
-                                    <i class="fa-solid fa-pen"></i>
-                                </button>
-                            </x-ui.tooltip>
                             @can('council.update')
+                                <x-ui.tooltip text="Editar">
+                                    <button wire:click="editProcess({{ $process->id }})"
+                                        x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'council-process-form' }))"
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95"
+                                        style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                </x-ui.tooltip>
                                 <x-ui.tooltip :text="$process->is_published ? 'Despublicar' : 'Publicar'">
                                     <button wire:click="togglePublish({{ $process->id }})"
                                         class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95"

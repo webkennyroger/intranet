@@ -6,7 +6,7 @@ use App\Livewire\Admin\Articles\ArticleForm;
 use App\Livewire\Admin\Articles\ArticleIndex;
 use App\Livewire\Admin\Birthdays\BirthdayBannerIndex;
 use App\Livewire\Admin\Categories\CategoryIndex;
-use App\Livewire\Admin\Council\CouncilMemberIndex;
+use App\Livewire\Admin\Council\CouncilProcessIndex;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\Documents\DocumentIndex;
 use App\Livewire\Admin\Events\EventIndex;
@@ -32,6 +32,7 @@ use App\Livewire\Site\Mural\MuralIndex;
 use App\Livewire\Site\Noticias\NoticiasIndex;
 use App\Livewire\Site\Photos\PhotoAlbumShow;
 use App\Livewire\Site\Photos\PhotosIndex;
+use App\Livewire\Site\Search\SearchIndex;
 use App\Livewire\Site\Services\ServicesIndex;
 use App\Livewire\Site\Sos\SosIndex;
 use App\Livewire\Site\Trainings\TrainingsIndex;
@@ -123,6 +124,12 @@ Route::get('/forum/{topic}', ForumShow::class)
     ->middleware('auth')
     ->name('forum.show');
 
+// Busca do cabeçalho do site: procura nos conteúdos publicados (Mural, Notícias,
+// SOS, Documentos, Eventos, Capacitações e Fórum).
+Route::get('/busca', SearchIndex::class)
+    ->middleware('auth')
+    ->name('search');
+
 // Páginas "em construção": gera automaticamente uma rota de placeholder para
 // cada item do menu público (config/sidebar.php) ainda não implementado
 // (identificado pelo prefixo "placeholder." no nome da rota).
@@ -162,7 +169,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(fun
     });
 
     Route::middleware('permission:council.view')->group(function () {
-        Route::get('/conselho-superior', CouncilMemberIndex::class)->name('council.index');
+        Route::get('/conselho-superior', CouncilProcessIndex::class)->name('council.index');
     });
 
     Route::middleware('permission:articles.view')->group(function () {

@@ -1,6 +1,6 @@
 {{--
     Cabeçalho do site público (fora do admin): logo/nome da intranet,
-    busca (visual, ainda não funcional), alternância de tema e menu do
+    busca (envia o termo à página de Busca), alternância de tema e menu do
     usuário com logout. Usa a cor "brand-primary" definida em Aparência.
 --}}
 <header class="text-white sticky top-0 z-50 shadow-md h-16 flex items-center justify-between px-4" style="background-color: var(--brand-primary);">
@@ -23,16 +23,22 @@
     </div>
 
     <div class="hidden md:flex items-center flex-1 max-w-md mx-8">
-        <div class="relative w-full">
-            <input type="text" placeholder="Buscar no sistema..."
+        @php($searchTerm = request()->routeIs('search') && is_string(request()->query('q')) ? request()->query('q') : '')
+        <form action="{{ route('search') }}" method="GET" role="search" class="relative w-full">
+            <input type="search" name="q" value="{{ $searchTerm }}" minlength="2" maxlength="100" aria-label="Buscar na intranet" placeholder="Buscar no sistema..."
                 class="w-full py-1.5 pl-4 pr-10 rounded-full bg-black/20 border border-white/20 text-white placeholder-white/50 text-sm focus:outline-none focus:ring-2 focus:ring-white/40" />
-            <button class="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white">
+            <button type="submit" aria-label="Buscar" class="absolute right-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white">
                 <i class="fa-solid fa-magnifying-glass text-xs"></i>
             </button>
-        </div>
+        </form>
     </div>
 
     <div class="flex items-center gap-4" x-data="{ userMenuOpen: false }">
+        {{-- No celular o campo de busca acima fica escondido: este ícone leva à página de busca (que tem o próprio campo). --}}
+        <a href="{{ route('search') }}" aria-label="Buscar" class="md:hidden relative p-2 rounded-full hover:bg-black/10 text-white/90 transition">
+            <i class="fa-solid fa-magnifying-glass"></i>
+        </a>
+
         <x-ui.theme-toggle label="Alternar modo escuro" aria-label="Alternar modo escuro" class="relative p-2 rounded-full hover:bg-black/10 text-white/90 transition" style="color: inherit;" />
 
         <div class="h-6 w-px bg-white/20 hidden sm:block"></div>

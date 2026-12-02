@@ -10,26 +10,26 @@ use Livewire\Component;
 /**
  * Formulário admin de criação/edição de um processo SEI do Conselho
  * Superior: número do processo, assunto, relator/atribuído, interessado
- * e o link externo do SEI (opcional — o número só abre o link quando
- * esse campo está preenchido).
+ * e o link externo do SEI (opcional, só http ou https — o número só abre
+ * o link quando esse campo está preenchido).
  */
 class CouncilProcessForm extends Component
 {
     public ?CouncilProcess $process = null;
 
-    #[Validate('required|string|max:50')]
+    #[Validate('required|string|max:50', as: 'número do processo SEI')]
     public string $seiNumber = '';
 
     #[Validate('required|string|max:500')]
     public string $subject = '';
 
-    #[Validate('required|string|max:255')]
+    #[Validate('required|string|max:255', as: 'relator/atribuído')]
     public string $assignedTo = '';
 
-    #[Validate('required|string|max:255')]
+    #[Validate('required|string|max:255', as: 'interessado')]
     public string $interestedParty = '';
 
-    #[Validate('nullable|url|max:2048')]
+    #[Validate('nullable|url:http,https|max:2048', as: 'link do SEI')]
     public string $externalUrl = '';
 
     public function mount(?CouncilProcess $process = null): void

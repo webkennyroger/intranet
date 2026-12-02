@@ -2,24 +2,24 @@
 
 namespace App\Livewire\Admin\Council;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\CouncilProcess;
 use App\Services\ActivityLogger;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Tela admin "Conselho Superior": gerencia os processos SEI do conselho
- * (busca, publicar/despublicar, exclusão). Os membros exibidos na página
- * pública não têm cadastro próprio — são os usuários com o papel
- * "Defensor", atribuído em Usuários & Acessos.
+ * Tela admin "Conselho Superior": gerencia os processos SEI exibidos na
+ * página pública do conselho (busca, criar/editar, publicar/despublicar e
+ * excluir, estas três também em massa).
  */
-class CouncilMemberIndex extends Component
+class CouncilProcessIndex extends Component
 {
-    use WithPagination;
-
-    // --- Processos ---
+    use ClampsPagination, WithPagination;
 
     public string $processSearch = '';
 
@@ -51,14 +51,14 @@ class CouncilMemberIndex extends Component
         $this->editingProcessId = null;
     }
 
-    private function filteredProcesses()
+    /**
+     * @return Builder<CouncilProcess>
+     */
+    private function filteredProcesses(): Builder
     {
         return CouncilProcess::when(
             $this->processSearch !== '',
-            fn ($query) => $query->where('sei_number', 'like', "%{$this->processSearch}%")
-                ->orWhere('subject', 'like', "%{$this->processSearch}%")
-                ->orWhere('assigned_to', 'like', "%{$this->processSearch}%")
-                ->orWhere('interested_party', 'like', "%{$this->processSearch}%")
+            fn (Builder $query) => $query->search($this->processSearch)
         );
     }
 
@@ -147,15 +147,17 @@ class CouncilMemberIndex extends Component
     }
 
     /**
-     * Isolada num island (ver council-member-index.blade.php): precisa
+     * Isolada num island (ver council-process-index.blade.php): precisa
      * estar acessível via $this-> porque islands não têm acesso a
      * variáveis de view vindas de fora deles, só a propriedades/métodos
      * do componente.
+     *
+     * @return LengthAwarePaginator<int, CouncilProcess>
      */
     #[Computed]
-    public function processes()
+    public function processes(): LengthAwarePaginator
     {
-        return $this->filteredProcesses()->orderByDesc('sei_number')->paginate(10);
+        return $this->paginateClamped($this->filteredProcesses()->orderByDesc('sei_number'));
     }
 
     #[Computed]
@@ -166,7 +168,7 @@ class CouncilMemberIndex extends Component
 
     public function render()
     {
-        return view('livewire.admin.council.council-member-index', [
+        return view('livewire.admin.council.council-process-index', [
             'editingProcess' => $this->editingProcessId ? CouncilProcess::find($this->editingProcessId) : null,
             'totalProcesses' => CouncilProcess::count(),
         ])->layout('layouts.admin', ['title' => 'Conselho Superior']);

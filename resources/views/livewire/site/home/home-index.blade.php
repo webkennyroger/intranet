@@ -1,15 +1,16 @@
 {{--
 Página Início: portal de notícias da intranet. Mesma estrutura visual do
 mockup home.html (manchete + destaques, últimas notícias, galeria,
-próximo evento e aniversariantes do mês), só que com dados reais vindos
-do Mural, Fotos, Eventos e Usuários — o mesmo conteúdo gerido no admin.
+próximos eventos e banner de aniversariantes do mês), só que com dados reais
+vindos do Mural, Fotos, Vídeos, Eventos e Aniversariantes — o mesmo conteúdo
+gerido no admin.
 --}}
 <div class="mx-auto space-y-10">
     <!-- Barra superior do portal: data e aviso em destaque -->
     <div class="ui-card px-4 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-2 text-slate-500 dark:text-(--text-secondary) font-medium">
             <i class="fa-regular fa-calendar-check text-(--brand-primary)"></i>
-            <span>{{ ucfirst(now()->translatedFormat('l, d \d\e F \d\e Y')) }}</span>
+            <span>{{ ucfirst(now()->locale('pt_BR')->isoFormat('dddd, DD [de] MMMM [de] YYYY')) }}</span>
             <span class="text-slate-300 dark:text-(--text-muted)">|</span>
             <span class="text-(--brand-primary-dark) font-semibold"><i
                     class="fa-solid fa-circle text-[8px] text-(--brand-primary) mr-1"></i>Portal da intranet -
@@ -57,7 +58,7 @@ do Mural, Fotos, Eventos e Usuários — o mesmo conteúdo gerido no admin.
                         :label="$headlineCategory->name ?? 'Notícia'" :title="$headline->title"
                         :date="$headline->published_at" :icon="$headline->cover_icon"
                         :color="$headlineCategory->color ?? null" :views="$headline->views_count"
-                        :likes="$headline->likedByUsers()->count()" :is-liked="$headline->isLikedBy(auth()->user())"
+                        :likes="$headline->liked_by_users_count" :is-liked="$headline->is_liked"
                         like-action="toggleLike({{ $headline->id }})" />
                 @endif
 
@@ -141,14 +142,14 @@ do Mural, Fotos, Eventos e Usuários — o mesmo conteúdo gerido no admin.
                                     </p>
                                     <div class="mt-auto pt-3 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-(--text-muted)">
                                         <span class="flex items-center gap-1.5"><i class="fa-regular fa-calendar"></i>
-                                            {{ $article->published_at->format('d/m/Y') }}</span>
+                                            {{ $article->published_at->locale('pt_BR')->isoFormat('DD/MM/YYYY') }}</span>
                                         <div class="flex items-center gap-1.5">
                                             <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
                                             <button type="button" wire:click="toggleLike({{ $article->id }})"
-                                                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->isLikedBy(auth()->user()) ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}"
+                                                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->is_liked ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}"
                                                 aria-label="Curtir matéria">
-                                                <i class="fa-{{ $article->isLikedBy(auth()->user()) ? 'solid' : 'regular' }} fa-heart"></i>
-                                                {{ $article->likedByUsers()->count() }}
+                                                <i class="fa-{{ $article->is_liked ? 'solid' : 'regular' }} fa-heart"></i>
+                                                {{ $article->liked_by_users_count }}
                                             </button>
                                         </div>
                                     </div>
@@ -210,12 +211,12 @@ do Mural, Fotos, Eventos e Usuários — o mesmo conteúdo gerido no admin.
                                     <div class="flex items-center justify-between pt-3 border-t border-slate-800 z-10">
                                         <div class="flex items-center gap-2">
                                             <div class="bg-red-600 text-white px-3 py-1 rounded-lg text-center">
-                                                <span class="block text-xs font-bold uppercase">{{ Str::upper($event->starts_at->translatedFormat('M')) }}</span>
-                                                <span class="block text-lg font-black leading-none">{{ $event->starts_at->format('d') }}</span>
+                                                <span class="block text-xs font-bold uppercase">{{ Str::upper($event->starts_at->locale('pt_BR')->isoFormat('MMM')) }}</span>
+                                                <span class="block text-lg font-black leading-none">{{ $event->starts_at->locale('pt_BR')->isoFormat('DD') }}</span>
                                             </div>
                                             <div>
                                                 <span class="block text-xs font-bold text-white">
-                                                    {{ $event->starts_at->format('H\hi') }}{{ $event->ends_at ? ' às ' . $event->ends_at->format('H\hi') : '' }}
+                                                    {{ $event->starts_at->locale('pt_BR')->isoFormat('HH[h]mm') }}{{ $event->ends_at ? ' às ' . $event->ends_at->locale('pt_BR')->isoFormat('HH[h]mm') : '' }}
                                                 </span>
                                             </div>
                                         </div>
@@ -241,8 +242,8 @@ do Mural, Fotos, Eventos e Usuários — o mesmo conteúdo gerido no admin.
                                     </div>
 
                                     <div class="flex flex-wrap items-center gap-3 pt-2">
-                                        @if ($event->link)
-                                            <a href="{{ $event->link }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold shadow-sm transition hover:brightness-95" style="color: var(--color-primary-700, #0f6d47);">
+                                        @if ($event->safeLink())
+                                            <a href="{{ $event->safeLink() }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold shadow-sm transition hover:brightness-95" style="color: var(--color-primary-700, #0f6d47);">
                                                 <i class="fa-solid fa-pen-to-square"></i> Realizar Inscrição
                                             </a>
                                         @endif
@@ -365,7 +366,7 @@ do Mural, Fotos, Eventos e Usuários — o mesmo conteúdo gerido no admin.
                 <h3
                     class="font-black text-lg text-slate-800 dark:text-(--text-primary) tracking-tight uppercase section-title-line flex items-center gap-2">
                     <i class="fa-solid fa-cake-candles text-(--brand-primary-dark)"></i> Aniversariantes de
-                    {{ now()->translatedFormat('F') }}
+                    {{ now()->locale('pt_BR')->isoFormat('MMMM') }}
                 </h3>
             </div>
 

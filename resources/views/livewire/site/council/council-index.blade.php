@@ -74,7 +74,7 @@
                                 <td class="relative px-4 py-3 whitespace-nowrap">
                                     <span class="absolute left-0 top-0 bottom-0 w-0.5 scale-y-0 group-hover:scale-y-100 transition-transform" style="background-color: var(--brand-primary, #0C4A34);"></span>
                                     @if ($process->external_url)
-                                        <a href="{{ $process->external_url }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition hover:brightness-95" style="background-color: var(--brand-primary-light, #0C4A341a); color: var(--brand-primary, #0C4A34);">
+                                        <a href="{{ $process->external_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition hover:brightness-95" style="background-color: var(--brand-primary-light, #0C4A341a); color: var(--brand-primary, #0C4A34);">
                                             {{ $process->sei_number }}
                                             <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
                                         </a>
