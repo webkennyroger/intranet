@@ -8,8 +8,9 @@ use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * Formulário admin de criação/edição de vídeos (título, descrição, URL do
- * vídeo e status de publicação).
+ * Formulário admin de criação/edição de vídeos (título, descrição e URL do
+ * vídeo). A URL só pode ser http/https: ela acaba no `src` do <iframe> do
+ * player (ver Video::embedUrl()).
  */
 class VideoForm extends Component
 {
@@ -21,7 +22,7 @@ class VideoForm extends Component
     #[Validate('nullable|string|max:1000')]
     public string $description = '';
 
-    #[Validate('required|url|max:2048')]
+    #[Validate('required|url:http,https|max:2048')]
     public string $url = '';
 
     public function mount(?Video $video = null): void

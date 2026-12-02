@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Vídeo institucional divulgado aos usuários, cuja URL original (YouTube
- * ou Vimeo) é convertida para um link de embed via embedUrl().
+ * ou Vimeo) é convertida para um link de embed via embedUrl(); URLs de
+ * outras origens só são aceitas como http/https.
  */
 class Video extends Model
 {
@@ -29,7 +30,9 @@ class Video extends Model
     /**
      * Converte a URL "normal" do YouTube/Vimeo salva no registro para o
      * formato de embed exigido pelo player em <iframe>; URLs de outras
-     * origens são devolvidas sem alteração.
+     * origens são devolvidas sem alteração, desde que http/https. O resultado
+     * vai direto para o `src` do <iframe>, e um esquema como `javascript:` ou
+     * `data:` executaria código na página — nesse caso devolve vazio (iframe em branco).
      */
     public function embedUrl(): string
     {
@@ -41,7 +44,7 @@ class Video extends Model
             return 'https://player.vimeo.com/video/'.$matches[1];
         }
 
-        return $this->url;
+        return preg_match('~^https?://~i', $this->url) === 1 ? $this->url : '';
     }
 
     /**

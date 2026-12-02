@@ -80,16 +80,16 @@
                                 <div class="mt-4 flex items-center justify-between">
                                     <span class="flex shrink-0 items-center space-x-1.5 text-xs text-slate-400 dark:text-(--text-muted)">
                                         <i class="fa-regular fa-calendar"></i>
-                                        <span>{{ $album->event_date?->format('d/m/Y') }}</span>
+                                        <span>{{ $album->event_date?->locale('pt_BR')->isoFormat('DD/MM/YYYY') }}</span>
                                     </span>
                                     <span class="flex shrink-0 items-center gap-1.5">
                                         <x-ui.view-count :count="$album->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
                                         <button
                                             type="button"
                                             wire:click="toggleAlbumLike({{ $album->id }})"
-                                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $album->isLikedBy(auth()->user()) ? 'text-emerald-600' : 'text-slate-500 dark:text-(--text-secondary)' }}"
+                                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $album->liked_by_me ? 'text-emerald-600' : 'text-slate-500 dark:text-(--text-secondary)' }}"
                                         >
-                                            <i class="fa-{{ $album->isLikedBy(auth()->user()) ? 'solid' : 'regular' }} fa-heart"></i>
+                                            <i class="fa-{{ $album->liked_by_me ? 'solid' : 'regular' }} fa-heart"></i>
                                             <span>{{ $album->liked_by_users_count }}</span>
                                         </button>
                                     </span>
@@ -153,16 +153,16 @@
                                 <div class="flex items-center justify-between">
                                     <span class="flex items-center gap-1 text-xs text-slate-200">
                                         <i class="fa-regular fa-calendar"></i>
-                                        <span>{{ $video->created_at->format('d/m/Y') }}</span>
+                                        <span>{{ $video->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY') }}</span>
                                     </span>
                                     <span class="flex shrink-0 items-center gap-1.5">
                                         <x-ui.view-count :count="$video->views_count" class="rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-bold text-slate-200" />
                                         <button
                                         type="button"
                                         wire:click="toggleVideoLike({{ $video->id }})"
-                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-bold transition hover:bg-white/20 {{ $video->isLikedBy(auth()->user()) ? 'text-emerald-400' : 'text-slate-200' }}"
+                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-bold transition hover:bg-white/20 {{ $video->liked_by_me ? 'text-emerald-400' : 'text-slate-200' }}"
                                     >
-                                        <i class="fa-{{ $video->isLikedBy(auth()->user()) ? 'solid' : 'regular' }} fa-heart"></i>
+                                        <i class="fa-{{ $video->liked_by_me ? 'solid' : 'regular' }} fa-heart"></i>
                                         <span>{{ $video->liked_by_users_count }}</span>
                                         </button>
                                     </span>

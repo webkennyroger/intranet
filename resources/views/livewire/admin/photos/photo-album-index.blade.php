@@ -15,11 +15,13 @@
         subtitle="Gerencie os álbuns de fotos exibidos no site."
         :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Fotos']]"
     >
-        <x-slot:actions>
-            <x-ui.button wire:click="closeForm" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'photo-album-form' }))">
-                Novo álbum
-            </x-ui.button>
-        </x-slot:actions>
+        @can('photos.create')
+            <x-slot:actions>
+                <x-ui.button wire:click="closeForm" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'photo-album-form' }))">
+                    Novo álbum
+                </x-ui.button>
+            </x-slot:actions>
+        @endcan
     </x-admin.page-header>
 
     <!-- Estatísticas: um cartão só, ocupando a largura toda, dividido por
@@ -126,7 +128,7 @@
                             <span class="font-semibold" style="color: var(--text-primary);">{{ $album->title }}</span>
                         </div>
                     </td>
-                    <td class="px-6 py-3">{{ $album->event_date?->format('d/m/Y') ?? '—' }}</td>
+                    <td class="px-6 py-3">{{ $album->event_date?->locale('pt_BR')->isoFormat('DD/MM/YYYY') ?? '—' }}</td>
                     <td class="px-6 py-3">
                         <x-ui.badge size="sm"><i class="fa-regular fa-image mr-1.5"></i>{{ $album->photos_count }}</x-ui.badge>
                     </td>
@@ -142,12 +144,12 @@
                                 </button>
                             </x-ui.tooltip>
                         @endif
-                        <x-ui.tooltip text="Editar">
-                            <button wire:click="edit({{ $album->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'photo-album-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                        </x-ui.tooltip>
                         @can('photos.update')
+                            <x-ui.tooltip text="Editar">
+                                <button wire:click="edit({{ $album->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'photo-album-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                            </x-ui.tooltip>
                             <x-ui.tooltip :text="$album->is_published ? 'Despublicar' : 'Publicar'">
                                 <button wire:click="togglePublish({{ $album->id }})" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(217, 119, 6, 0.1); color: #D97706;">
                                     <i class="fa-solid fa-{{ $album->is_published ? 'toggle-off' : 'toggle-on' }}"></i>
@@ -206,11 +208,11 @@
                         'name' => $photo->caption ?: $this->viewingAlbum->title,
                     ]);
                 @endphp
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[70vh] overflow-y-auto pr-1">
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[70vh] overflow-y-auto pr-1" data-lightbox-items="{{ json_encode($galleryItems) }}">
                     @foreach ($this->viewingAlbum->photos as $index => $photo)
                         <button
                             type="button"
-                            @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: @js($galleryItems), index: {{ $index }} } }))"
+                            @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: JSON.parse($el.closest('[data-lightbox-items]').dataset.lightboxItems), index: {{ $index }} } }))"
                             class="group relative aspect-square rounded-xl overflow-hidden"
                             wire:key="gallery-photo-{{ $photo->id }}"
                         >

@@ -34,11 +34,12 @@
         </div>
     @else
         <!-- Grade de fotos -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" data-lightbox-items="{{ json_encode($lightboxItems) }}">
             @foreach ($photos as $index => $photo)
                 <button
                     type="button"
-                    @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: @js($lightboxItems), index: {{ $index }} } }))"
+                    wire:key="photo-{{ $photo->id }}"
+                    @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: JSON.parse($el.closest('[data-lightbox-items]').dataset.lightboxItems), index: {{ $index }} } }))"
                     class="ui-card overflow-hidden hover:shadow-md transition group cursor-pointer"
                 >
                     <img src="{{ \Illuminate\Support\Facades\Storage::url($photo->image_path) }}" alt="{{ $photo->caption }}" class="w-full h-32 object-cover group-hover:scale-105 transition duration-500">

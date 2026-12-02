@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Admin\Photos;
 
-use App\Livewire\Concerns\ComputesWeeklyTrend;
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Photo;
 use App\Models\PhotoAlbum;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -17,7 +19,7 @@ use Livewire\WithPagination;
  */
 class PhotoAlbumIndex extends Component
 {
-    use ComputesWeeklyTrend, WithPagination;
+    use ClampsPagination, WithPagination;
 
     public ?int $editingAlbumId = null;
 
@@ -71,10 +73,33 @@ class PhotoAlbumIndex extends Component
     {
         abort_unless(auth()->user()->can('photos.delete'), 403);
 
-        $album = PhotoAlbum::findOrFail($albumId);
-        $album->delete();
-        ActivityLogger::deleted($album);
+        $this->deleteAlbum(PhotoAlbum::findOrFail($albumId));
+        $this->selected = array_values(array_diff($this->selected, [$albumId]));
         $this->dispatch('toast', title: 'Álbum de Fotos', message: 'Álbum excluído com sucesso.', variant: 'danger');
+    }
+
+    /**
+     * Exclui o álbum e o que depende dele: as curtidas (tabela polimórfica,
+     * sem chave estrangeira no item, que continuariam inflando as contagens) e
+     * os arquivos, a capa e a imagem de cada foto. As fotos saem do banco junto
+     * com o álbum (cascata), então os caminhos são lidos ANTES de excluir; os
+     * arquivos só saem do disco depois, e apenas os que nenhum outro registro
+     * (outro álbum, artigo, Biblioteca de Mídia...) ainda referencia.
+     */
+    private function deleteAlbum(PhotoAlbum $album): void
+    {
+        $paths = $album->photos()->pluck('image_path')->push($album->cover_image_path)->filter()->unique();
+
+        DB::transaction(function () use ($album): void {
+            $album->likedByUsers()->detach();
+            $album->delete();
+        });
+
+        ActivityLogger::deleted($album);
+
+        foreach ($paths as $path) {
+            StoredFiles::deleteIfUnreferenced($path);
+        }
     }
 
     public function toggleSelectAllOnPage(): void
@@ -132,8 +157,7 @@ class PhotoAlbumIndex extends Component
         $albums = PhotoAlbum::whereIn('id', $this->selected)->get();
 
         foreach ($albums as $album) {
-            $album->delete();
-            ActivityLogger::deleted($album);
+            $this->deleteAlbum($album);
         }
 
         $this->selected = [];
@@ -148,10 +172,11 @@ class PhotoAlbumIndex extends Component
     #[Computed]
     public function albums()
     {
-        return PhotoAlbum::withCount('photos')
-            ->with('photos')
-            ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
-            ->latest('event_date')->paginate(10);
+        return $this->paginateClamped(
+            PhotoAlbum::withCount('photos')
+                ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+                ->latest('event_date')
+        );
     }
 
     #[Computed]
@@ -186,11 +211,8 @@ class PhotoAlbumIndex extends Component
     {
         return view('livewire.admin.photos.photo-album-index', [
             'totalAlbums' => PhotoAlbum::count(),
-            'totalAlbumsTrend' => $this->weeklyTrend(PhotoAlbum::query(), 'created_at'),
             'publishedAlbums' => PhotoAlbum::where('is_published', true)->count(),
-            'publishedAlbumsTrend' => $this->weeklyTrend(PhotoAlbum::query()->where('is_published', true), 'created_at'),
             'totalPhotos' => Photo::count(),
-            'totalPhotosTrend' => $this->weeklyTrend(Photo::query(), 'created_at'),
         ])->layout('layouts.admin', ['title' => 'Fotos']);
     }
 }

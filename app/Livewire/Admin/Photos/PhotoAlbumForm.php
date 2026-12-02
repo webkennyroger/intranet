@@ -2,9 +2,10 @@
 
 namespace App\Livewire\Admin\Photos;
 
-use App\Models\Photo;
 use App\Models\PhotoAlbum;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -16,6 +17,20 @@ use Livewire\WithFileUploads;
 class PhotoAlbumForm extends Component
 {
     use WithFileUploads;
+
+    /**
+     * Regras de cada foto enviada: imagem JPG, PNG, GIF ou WebP de até 4 MB
+     * (bem abaixo do teto de 64 MB do upload temporário do Livewire).
+     *
+     * @var list<string>
+     */
+    private const PHOTO_RULES = ['image', 'mimes:jpg,jpeg,png,gif,webp', 'max:4096'];
+
+    /**
+     * Máximo de fotos novas por salvamento: limita o trabalho de um único
+     * "Salvar" (cada foto é copiada para o disco público).
+     */
+    private const MAX_NEW_PHOTOS = 50;
 
     public ?PhotoAlbum $album = null;
 
@@ -77,6 +92,10 @@ class PhotoAlbumForm extends Component
      * Remove as fotos informadas (restrito a este álbum) e, se a capa do
      * álbum estava entre as apagadas, reatribui pra próxima foto que
      * sobrou — sem isso o álbum ficaria com uma capa quebrada/inexistente.
+     * Depois, apaga do disco os arquivos das fotos removidas: o caminho vem
+     * do banco (nunca da propriedade pública do componente) e é lido antes de
+     * excluir; o arquivo só sai se nenhum outro registro o referenciar, e isso
+     * é conferido depois de trocar a capa, que também o referenciava.
      *
      * @param  array<int, int>  $photoIds
      */
@@ -86,16 +105,26 @@ class PhotoAlbumForm extends Component
             return;
         }
 
-        $deletingCover = Photo::whereIn('id', $photoIds)
-            ->where('photo_album_id', $this->album->id)
-            ->where('image_path', $this->album->cover_image_path)
-            ->exists();
+        $photos = $this->album->photos()->whereIn('id', $photoIds)->get();
 
-        Photo::whereIn('id', $photoIds)->where('photo_album_id', $this->album->id)->delete();
+        if ($photos->isEmpty()) {
+            return;
+        }
+
+        $paths = $photos->pluck('image_path')->unique();
+        $deletingCover = $this->album->cover_image_path !== null && $paths->contains($this->album->cover_image_path);
+
+        $this->album->photos()->whereIn('id', $photos->modelKeys())->delete();
 
         if ($deletingCover) {
             $this->album->update(['cover_image_path' => $this->album->photos()->first()?->image_path]);
         }
+
+        foreach ($paths as $path) {
+            StoredFiles::deleteIfUnreferenced($path);
+        }
+
+        $this->dispatch('toast', title: 'Álbum de Fotos', message: $photos->count() === 1 ? 'Foto removida com sucesso.' : $photos->count().' fotos removidas com sucesso.', variant: 'danger');
     }
 
     /**
@@ -109,15 +138,59 @@ class PhotoAlbumForm extends Component
         $this->newPhotos = array_values($this->newPhotos);
     }
 
-    public function save(): void
+    /**
+     * Disparado quando o admin escolhe ou arrasta fotos: confere a permissão
+     * e já descarta o que não vale — arquivo que não é imagem aceita (tipo ou
+     * tamanho) e fotos acima do limite por envio. O campo aceita qualquer
+     * arquivo ao arrastar, e a pré-visualização só funciona para imagens: um
+     * PDF na lista quebraria a tela inteira até o formulário ser reaberto.
+     */
+    public function updatedNewPhotos(): void
+    {
+        $this->authorizeSave();
+        $this->resetErrorBag('newPhotos');
+
+        $accepted = array_values(array_filter(
+            $this->newPhotos,
+            fn ($photo): bool => Validator::make(['photo' => $photo], ['photo' => self::PHOTO_RULES])->passes(),
+        ));
+
+        $messages = [];
+
+        if (count($accepted) < count($this->newPhotos)) {
+            $messages[] = (count($this->newPhotos) - count($accepted)).' arquivo(s) ignorado(s): envie imagens JPG, PNG, GIF ou WebP de até 4 MB.';
+        }
+
+        if (count($accepted) > self::MAX_NEW_PHOTOS) {
+            $messages[] = 'Limite de '.self::MAX_NEW_PHOTOS.' fotos por vez: as demais foram ignoradas.';
+        }
+
+        $this->newPhotos = array_slice($accepted, 0, self::MAX_NEW_PHOTOS);
+
+        if ($messages !== []) {
+            $this->addError('newPhotos', implode(' ', $messages));
+        }
+    }
+
+    /**
+     * Exige a permissão de gravar neste álbum: criar, se ele é novo, ou
+     * editar, se já existe.
+     */
+    private function authorizeSave(): void
     {
         abort_unless(auth()->user()->can($this->album ? 'photos.update' : 'photos.create'), 403);
+    }
+
+    public function save(): void
+    {
+        $this->authorizeSave();
 
         $this->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
             'eventDate' => 'nullable|date',
-            'newPhotos.*' => 'image|max:4096',
+            'newPhotos' => 'array|max:'.self::MAX_NEW_PHOTOS,
+            'newPhotos.*' => self::PHOTO_RULES,
         ]);
 
         $data = [
@@ -130,6 +203,13 @@ class PhotoAlbumForm extends Component
 
         if ($this->album) {
             $changes = ActivityLogger::diff($this->album, $data);
+
+            // O model devolve "event_date" como Carbon e o formulário, como texto:
+            // o diff sempre os vê diferentes. Só conta como alteração se o dia mudou.
+            if ($this->album->event_date?->toDateString() === $data['event_date']) {
+                unset($changes['event_date']);
+            }
+
             $this->album->update($data);
             if ($changes !== []) {
                 ActivityLogger::updated($this->album, $changes);

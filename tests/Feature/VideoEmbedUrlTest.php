@@ -26,6 +26,27 @@ test('an unrecognized url is returned unchanged', function () {
     expect($video->embedUrl())->toBe('https://example.com/my-video');
 });
 
+test('an unrecognized http url is returned unchanged', function () {
+    $video = new Video(['url' => 'http://intranet.example.com/videos/treinamento.mp4']);
+
+    expect($video->embedUrl())->toBe('http://intranet.example.com/videos/treinamento.mp4');
+});
+
+test('a url that is not http or https never reaches the iframe src', function (string $url) {
+    $video = new Video(['url' => $url]);
+
+    expect($video->embedUrl())->toBe('');
+})->with([
+    'javascript' => 'javascript:alert(document.cookie)',
+    'javascript in capitals' => 'JAVASCRIPT:alert(1)',
+    'javascript after a space' => ' javascript:alert(1)',
+    'data' => 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
+    'ftp' => 'ftp://servidor.exemplo.com/video.mp4',
+    'file' => 'file:///etc/passwd',
+    'relative path' => '/admin/fotos',
+    'empty' => '',
+]);
+
 test('thumbnailUrl derives a youtube thumbnail when no file was uploaded', function () {
     $video = new Video(['url' => 'https://www.youtube.com/watch?v=abc123XYZ']);
 

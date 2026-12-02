@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Admin\Videos;
 
-use App\Livewire\Concerns\ComputesWeeklyTrend;
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Video;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -16,7 +18,7 @@ use Livewire\WithPagination;
  */
 class VideoIndex extends Component
 {
-    use ComputesWeeklyTrend, WithPagination;
+    use ClampsPagination, WithPagination;
 
     public ?int $editingVideoId = null;
 
@@ -71,10 +73,26 @@ class VideoIndex extends Component
     {
         abort_unless(auth()->user()->can('videos.delete'), 403);
 
-        $video = Video::findOrFail($videoId);
-        $video->delete();
-        ActivityLogger::deleted($video);
+        $this->deleteVideo(Video::findOrFail($videoId));
+        $this->selected = array_values(array_diff($this->selected, [$videoId]));
         $this->dispatch('toast', title: 'Vídeo', message: 'Vídeo excluído com sucesso.', variant: 'danger');
+    }
+
+    /**
+     * Exclui o vídeo e o que depende dele: as curtidas (tabela polimórfica,
+     * sem chave estrangeira no item, que continuariam inflando as contagens)
+     * e a miniatura enviada, se houver — o arquivo só sai do disco depois da
+     * exclusão e se nenhum outro registro o referenciar.
+     */
+    private function deleteVideo(Video $video): void
+    {
+        DB::transaction(function () use ($video): void {
+            $video->likedByUsers()->detach();
+            $video->delete();
+        });
+
+        ActivityLogger::deleted($video);
+        StoredFiles::deleteIfUnreferenced($video->thumbnail_path);
     }
 
     public function toggleSelectAllOnPage(): void
@@ -132,8 +150,7 @@ class VideoIndex extends Component
         $videos = Video::whereIn('id', $this->selected)->get();
 
         foreach ($videos as $video) {
-            $video->delete();
-            ActivityLogger::deleted($video);
+            $this->deleteVideo($video);
         }
 
         $this->selected = [];
@@ -148,10 +165,12 @@ class VideoIndex extends Component
     #[Computed]
     public function videos()
     {
-        return Video::when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
-            ->when($this->status === 'published', fn ($query) => $query->where('is_published', true))
-            ->when($this->status === 'draft', fn ($query) => $query->where('is_published', false))
-            ->latest()->paginate(10);
+        return $this->paginateClamped(
+            Video::when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+                ->when($this->status === 'published', fn ($query) => $query->where('is_published', true))
+                ->when($this->status === 'draft', fn ($query) => $query->where('is_published', false))
+                ->latest()
+        );
     }
 
     #[Computed]
@@ -165,9 +184,7 @@ class VideoIndex extends Component
         return view('livewire.admin.videos.video-index', [
             'editingVideo' => $this->editingVideoId ? Video::find($this->editingVideoId) : null,
             'totalVideos' => Video::count(),
-            'totalVideosTrend' => $this->weeklyTrend(Video::query(), 'created_at'),
             'publishedVideos' => Video::where('is_published', true)->count(),
-            'publishedVideosTrend' => $this->weeklyTrend(Video::query()->where('is_published', true), 'created_at'),
         ])->layout('layouts.admin', ['title' => 'Vídeos']);
     }
 }

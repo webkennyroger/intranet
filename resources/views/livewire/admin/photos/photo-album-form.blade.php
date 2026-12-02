@@ -49,8 +49,9 @@
 
     <!-- Adicionar Novas Fotos -->
     <div class="space-y-1.5">
-        <x-ui.file-upload wire:model="newPhotos" multiple accept="image/*" label="Adicionar fotos" hint="PNG, JPG ou GIF (máx. 4 MB cada). Pode selecionar ou arrastar várias de uma vez." />
-        @error('newPhotos.*') <p class="text-xs text-red-400">{{ $message }}</p> @enderror
+        <x-ui.file-upload wire:model="newPhotos" multiple accept="image/jpeg,image/png,image/gif,image/webp" label="Adicionar fotos" hint="JPG, PNG, GIF ou WebP (máx. 4 MB cada). Pode selecionar ou arrastar várias de uma vez." />
+        @error('newPhotos') <p class="text-xs text-red-400" role="alert">{{ $message }}</p> @enderror
+        @error('newPhotos.*') <p class="text-xs text-red-400" role="alert">{{ $message }}</p> @enderror
 
         @if (! empty($newPhotos))
             <div class="grid grid-cols-4 gap-2">

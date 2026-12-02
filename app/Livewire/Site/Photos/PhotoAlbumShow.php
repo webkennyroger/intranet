@@ -24,6 +24,8 @@ class PhotoAlbumShow extends Component
 
     public function toggleLike(): void
     {
+        abort_unless($this->album->is_published, 404);
+
         $user = auth()->user();
 
         if ($this->album->isLikedBy($user)) {

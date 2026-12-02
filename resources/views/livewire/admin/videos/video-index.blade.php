@@ -11,11 +11,13 @@
         subtitle="Gerencie os vídeos exibidos no site."
         :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Vídeos']]"
     >
-        <x-slot:actions>
-            <x-ui.button wire:click="closeForm" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'video-form' }))">
-                <i class="fa-solid fa-plus mr-1"></i> Novo vídeo
-            </x-ui.button>
-        </x-slot:actions>
+        @can('videos.create')
+            <x-slot:actions>
+                <x-ui.button wire:click="closeForm" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'video-form' }))">
+                    <i class="fa-solid fa-plus mr-1"></i> Novo vídeo
+                </x-ui.button>
+            </x-slot:actions>
+        @endcan
     </x-admin.page-header>
 
     <!-- Estatísticas: um cartão só, ocupando a largura toda, dividido por
@@ -57,6 +59,7 @@
                 @foreach (['all' => 'Todos', 'published' => 'Publicados', 'draft' => 'Rascunhos'] as $value => $label)
                     <button
                         type="button"
+                        wire:key="video-status-{{ $value }}"
                         wire:click="$set('status', '{{ $value }}')"
                         class="rounded-full px-4 py-1.5 text-xs font-bold transition"
                         @if ($status === $value)
@@ -135,7 +138,7 @@
                             </div>
                             <div class="min-w-0">
                                 <p class="font-semibold truncate max-w-xs" style="color: var(--text-primary);">{{ $video->title }}</p>
-                                <a href="{{ $video->url }}" target="_blank" class="inline-flex items-center gap-1.5 text-xs mt-0.5 hover:underline" style="color: {{ $platformMeta['color'] }};">
+                                <a href="{{ $video->url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs mt-0.5 hover:underline" style="color: {{ $platformMeta['color'] }};">
                                     @if ($platformMeta['icon'])
                                         <i class="fa-brands fa-{{ $platformMeta['icon'] }}"></i>
                                     @else
@@ -151,12 +154,12 @@
                     </td>
                     <td class="px-6 py-3"><x-ui.badge :variant="$video->is_published ? 'success' : 'warning'">{{ $video->is_published ? 'Publicado' : 'Rascunho' }}</x-ui.badge></td>
                     <td class="px-6 py-3 space-x-2 whitespace-nowrap">
-                        <x-ui.tooltip text="Editar">
-                            <button wire:click="edit({{ $video->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'video-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                        </x-ui.tooltip>
                         @can('videos.update')
+                            <x-ui.tooltip text="Editar">
+                                <button wire:click="edit({{ $video->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'video-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                            </x-ui.tooltip>
                             <x-ui.tooltip :text="$video->is_published ? 'Despublicar' : 'Publicar'">
                                 <button wire:click="togglePublish({{ $video->id }})" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(217, 119, 6, 0.1); color: #D97706;">
                                     <i class="fa-solid fa-{{ $video->is_published ? 'toggle-off' : 'toggle-on' }}"></i>

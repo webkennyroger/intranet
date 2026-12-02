@@ -39,14 +39,28 @@ class PhotosIndex extends Component
 
     public function incrementVideoViews(int $videoId): void
     {
-        Video::findOrFail($videoId)->incrementViews();
+        Video::where('is_published', true)->findOrFail($videoId)->incrementViews();
     }
 
+    /**
+     * As curtidas (total e "curti este") vêm junto da consulta dos cards, em
+     * vez de uma consulta por card dentro do loop da view.
+     */
     public function render()
     {
+        $likedByMe = fn ($query) => $query->where('likes.user_id', auth()->id());
+
         return view('livewire.site.photos.photos-index', [
-            'albums' => PhotoAlbum::where('is_published', true)->withCount(['photos', 'likedByUsers'])->latest('event_date')->get(),
-            'videos' => Video::where('is_published', true)->withCount('likedByUsers')->latest()->get(),
+            'albums' => PhotoAlbum::where('is_published', true)
+                ->withCount(['photos', 'likedByUsers'])
+                ->withExists(['likedByUsers as liked_by_me' => $likedByMe])
+                ->latest('event_date')
+                ->get(),
+            'videos' => Video::where('is_published', true)
+                ->withCount('likedByUsers')
+                ->withExists(['likedByUsers as liked_by_me' => $likedByMe])
+                ->latest()
+                ->get(),
         ]);
     }
 }
