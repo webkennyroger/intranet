@@ -13,11 +13,13 @@
         :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Documentos']]"
     >
         @if ($activeTab === 'documentos')
-            <x-slot:actions>
-                <x-ui.button wire:click="closeForm" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'document-form' }))">
-                    Novo documento
-                </x-ui.button>
-            </x-slot:actions>
+            @can('documents.create')
+                <x-slot:actions>
+                    <x-ui.button wire:click="closeForm" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'document-form' }))">
+                        Novo documento
+                    </x-ui.button>
+                </x-slot:actions>
+            @endcan
         @endif
     </x-admin.page-header>
 
@@ -99,7 +101,11 @@
                 @else
                     <x-ui.data-table selectable>
                         <x-slot:header>
-                            <th class="px-4 py-3 w-8"><x-ui.table-checkbox header wire:click="toggleSelectAllOnPage" :checked="$this->allSelectedOnPage" /></th>
+                            <th class="px-4 py-3 w-8">
+                                @canany(['documents.update', 'documents.delete'])
+                                    <x-ui.table-checkbox header wire:click="toggleSelectAllOnPage" :checked="$this->allSelectedOnPage" />
+                                @endcanany
+                            </th>
                             <th class="px-6 py-3"><i class="fa-solid fa-file-lines mr-1 opacity-60"></i> Título</th>
                             <th class="px-6 py-3"><i class="fa-solid fa-folder mr-1 opacity-60"></i> Pasta</th>
                             <th class="px-6 py-3"><i class="fa-solid fa-circle-check mr-1 opacity-60"></i> Status</th>
@@ -108,9 +114,13 @@
 
                         @foreach ($this->documents as $document)
                             <tr wire:key="document-{{ $document->id }}">
-                                <td class="px-4 py-3"><x-ui.table-checkbox wire:model.live="selected" value="{{ $document->id }}" /></td>
+                                <td class="px-4 py-3">
+                                    @canany(['documents.update', 'documents.delete'])
+                                        <x-ui.table-checkbox wire:model.live="selected" value="{{ $document->id }}" />
+                                    @endcanany
+                                </td>
                                 <td class="px-6 py-3">
-                                    <a href="{{ $document->url() }}" target="_blank" class="inline-flex items-center gap-2 text-emerald-700 hover:underline">
+                                    <a @if ($document->url()) href="{{ $document->url() }}" target="_blank" rel="noopener" @endif class="inline-flex items-center gap-2 text-emerald-700 hover:underline">
                                         <span class="w-7 h-7 inline-flex items-center justify-center rounded-lg shrink-0 {{ $document->iconClasses()['bg'] }}">
                                             <i class="fa-solid fa-{{ $document->icon() }} text-xs {{ $document->iconClasses()['text'] }}"></i>
                                         </span>
@@ -128,12 +138,12 @@
                                 </td>
                                 <td class="px-6 py-3"><x-ui.badge :variant="$document->is_published ? 'success' : 'warning'">{{ $document->is_published ? 'Publicado' : 'Rascunho' }}</x-ui.badge></td>
                                 <td class="px-6 py-3 space-x-2 whitespace-nowrap">
-                                    <x-ui.tooltip text="Editar">
-                                        <button wire:click="edit({{ $document->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'document-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
-                                            <i class="fa-solid fa-pen"></i>
-                                        </button>
-                                    </x-ui.tooltip>
                                     @can('documents.update')
+                                        <x-ui.tooltip text="Editar">
+                                            <button wire:click="edit({{ $document->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'document-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
+                                                <i class="fa-solid fa-pen"></i>
+                                            </button>
+                                        </x-ui.tooltip>
                                         <x-ui.tooltip :text="$document->is_published ? 'Despublicar' : 'Publicar'">
                                             <button wire:click="togglePublish({{ $document->id }})" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(217, 119, 6, 0.1); color: #D97706;">
                                                 <i class="fa-solid fa-{{ $document->is_published ? 'toggle-off' : 'toggle-on' }}"></i>
@@ -177,9 +187,16 @@
     </x-ui.modal>
 
     @if ($activeTab !== 'documentos')
+        {{-- O painel lateral cria (documents.create) ou edita (documents.update)
+             uma pasta; sem a permissão do que ele faria agora, some e a grade
+             de pastas ocupa a largura toda. --}}
+        @php
+            $canSaveCategory = auth()->user()->can($editingCategory ? 'documents.update' : 'documents.create');
+        @endphp
+
         <!-- Aba Pastas -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div class="lg:col-span-2">
+            <div class="{{ $canSaveCategory ? 'lg:col-span-2' : 'lg:col-span-3' }}">
                 @if ($categories->isEmpty())
                     <x-ui.empty-state title="Nenhuma pasta cadastrada ainda." icon="folder" />
                 @else
@@ -199,16 +216,20 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0">
-                                        <x-ui.tooltip text="Editar">
-                                            <button wire:click="editCategory({{ $category->id }})" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
-                                                <i class="fa-solid fa-pen"></i>
-                                            </button>
-                                        </x-ui.tooltip>
-                                        <x-ui.tooltip text="Excluir">
-                                            <button @click="confirmAction(@js('Confirma a exclusão da pasta "'.$category->name.'"? Os documentos dela ficarão sem pasta.'), () => $wire.deleteCategory({{ $category->id }}))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(220, 38, 38, 0.1); color: #DC2626;">
-                                                <i class="fa-solid fa-trash"></i>
-                                            </button>
-                                        </x-ui.tooltip>
+                                        @can('documents.update')
+                                            <x-ui.tooltip text="Editar">
+                                                <button wire:click="editCategory({{ $category->id }})" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
+                                                    <i class="fa-solid fa-pen"></i>
+                                                </button>
+                                            </x-ui.tooltip>
+                                        @endcan
+                                        @can('documents.delete')
+                                            <x-ui.tooltip text="Excluir">
+                                                <button @click="confirmAction(@js('Confirma a exclusão da pasta "'.$category->name.'"? Os documentos dela ficarão sem pasta.'), () => $wire.deleteCategory({{ $category->id }}))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(220, 38, 38, 0.1); color: #DC2626;">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </x-ui.tooltip>
+                                        @endcan
                                     </div>
                                 </div>
                             </div>
@@ -218,32 +239,34 @@
             </div>
 
             <!-- Painel: Criar/Editar Pasta -->
-            <div>
-                <x-ui.card>
-                    <x-slot:header>
-                        <div>
-                            <div class="font-semibold" style="color: var(--text-primary);">{{ $editingCategory ? 'Editar pasta' : 'Nova pasta' }}</div>
-                            <p class="text-xs mt-0.5" style="color: var(--text-muted);">{{ $editingCategory ? 'Altere os dados da pasta selecionada.' : 'Crie uma nova pasta pra organizar documentos.' }}</p>
-                        </div>
-                    </x-slot:header>
+            @if ($canSaveCategory)
+                <div>
+                    <x-ui.card>
+                        <x-slot:header>
+                            <div>
+                                <div class="font-semibold" style="color: var(--text-primary);">{{ $editingCategory ? 'Editar pasta' : 'Nova pasta' }}</div>
+                                <p class="text-xs mt-0.5" style="color: var(--text-muted);">{{ $editingCategory ? 'Altere os dados da pasta selecionada.' : 'Crie uma nova pasta pra organizar documentos.' }}</p>
+                            </div>
+                        </x-slot:header>
 
-                    <form wire:submit="saveCategory" class="space-y-4">
-                        <x-ui.input wire:model="categoryName" label="Nome *" placeholder="Ex: Portarias" />
-                        <x-ui.autocomplete wire:model="categoryIcon" :options="\App\Services\IconCatalog::suggestions()" label="Ícone" placeholder="Ex: folder" hint="Nome de um ícone do FontAwesome (fa-solid), sem o prefixo fa-." />
-                        <x-ui.color-picker wire:model="categoryColor" label="Cor" hint="Usada no selo e no ícone desta pasta." />
+                        <form wire:submit="saveCategory" class="space-y-4">
+                            <x-ui.input wire:model="categoryName" label="Nome *" placeholder="Ex: Portarias" />
+                            <x-ui.autocomplete wire:model="categoryIcon" :options="\App\Services\IconCatalog::suggestions()" :error="$errors->first('categoryIcon')" label="Ícone" placeholder="Ex: folder" hint="Nome de um ícone do FontAwesome (fa-solid), sem o prefixo fa-." />
+                            <x-ui.color-picker wire:model="categoryColor" :error="$errors->first('categoryColor')" label="Cor" hint="Usada no selo e no ícone desta pasta." />
 
-                        <div class="flex items-center gap-3 pt-2">
-                            <x-ui.button type="submit" class="flex-1">
-                                <i class="fa-solid fa-{{ $editingCategory ? 'check' : 'plus' }} mr-1"></i>
-                                {{ $editingCategory ? 'Salvar alterações' : 'Criar pasta' }}
-                            </x-ui.button>
-                            @if ($editingCategory)
-                                <x-ui.button type="button" wire:click="cancelCategoryEdit" variant="ghost">Cancelar</x-ui.button>
-                            @endif
-                        </div>
-                    </form>
-                </x-ui.card>
-            </div>
+                            <div class="flex items-center gap-3 pt-2">
+                                <x-ui.button type="submit" class="flex-1">
+                                    <i class="fa-solid fa-{{ $editingCategory ? 'check' : 'plus' }} mr-1"></i>
+                                    {{ $editingCategory ? 'Salvar alterações' : 'Criar pasta' }}
+                                </x-ui.button>
+                                @if ($editingCategory)
+                                    <x-ui.button type="button" wire:click="cancelCategoryEdit" variant="ghost">Cancelar</x-ui.button>
+                                @endif
+                            </div>
+                        </form>
+                    </x-ui.card>
+                </div>
+            @endif
         </div>
     @endif
 </div>

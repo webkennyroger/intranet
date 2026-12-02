@@ -2,8 +2,11 @@
 
 namespace App\Livewire\Site\Documents;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Document;
 use App\Models\DocumentCategory;
+use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -15,7 +18,7 @@ use Livewire\WithPagination;
  */
 class DocumentsIndex extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $search = '';
 
@@ -45,9 +48,11 @@ class DocumentsIndex extends Component
      * Isolada num island (ver documents-index.blade.php): precisa estar
      * acessível via $this-> porque islands não têm acesso a variáveis de
      * view vindas de fora deles, só a propriedades/métodos do componente.
+     *
+     * @return LengthAwarePaginator<int, Document>
      */
     #[Computed]
-    public function documents()
+    public function documents(): LengthAwarePaginator
     {
         $query = Document::with('category')->where('is_published', true);
 
@@ -75,10 +80,10 @@ class DocumentsIndex extends Component
             }
         }
 
-        return $query->latest()->paginate(10);
+        return $this->paginateClamped($query->latest());
     }
 
-    public function render()
+    public function render(): View
     {
         $categories = DocumentCategory::orderBy('name')
             ->withCount(['documents' => fn ($q) => $q->where('is_published', true)])
@@ -86,7 +91,6 @@ class DocumentsIndex extends Component
 
         return view('livewire.site.documents.documents-index', [
             'categories' => $categories,
-            'totalPublished' => Document::where('is_published', true)->count(),
         ]);
     }
 }

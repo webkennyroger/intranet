@@ -1,9 +1,10 @@
 {{--
     Tela de Documentos.
-    Pastas fixas por categoria (Resoluções, Contratos etc.) com busca por
-    palavra-chave e filtro por período, igual ao padrão do Mural. Dentro da
-    pasta/filtro escolhido, lista os documentos em cards com título,
-    tamanho real do arquivo (lido do storage) e descrição.
+    Pastas (uma por categoria cadastrada pelo admin: Resoluções, Contratos
+    etc.) com busca por palavra-chave e filtro por período, igual ao padrão
+    do Mural. Dentro da pasta/filtro escolhido, lista os documentos em cards
+    com título, descrição e, quando há arquivo enviado, o tamanho real dele
+    (lido do storage); documento só com link mostra apenas o ícone do link.
 --}}
 <div class="mx-auto space-y-4">
     <!-- Cabeçalho da página -->
@@ -63,6 +64,7 @@
             @php $isSelected = (string) $categoryId === (string) $category->id; @endphp
             <button
                 type="button"
+                wire:key="category-{{ $category->id }}"
                 wire:click="selectCategory({{ $category->id }})"
                 class="ui-card relative overflow-hidden flex flex-col items-center gap-2 p-4 text-center transition group hover:-translate-y-0.5 hover:shadow-lg"
                 @if ($isSelected) style="box-shadow: 0 0 0 2px {{ $category->color }}, 0 10px 15px -3px var(--card-shadow-color), 0 4px 6px -4px var(--card-shadow-color);" @endif
@@ -90,15 +92,15 @@
         <!-- Lista de documentos -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach ($this->documents as $document)
-                <div class="ui-card flex items-start gap-3 p-4 hover:shadow-md transition">
+                <div wire:key="document-{{ $document->id }}" class="ui-card flex items-start gap-3 p-4 hover:shadow-md transition">
                     <div class="flex items-center gap-2 shrink-0">
                         @if ($document->fileUrl())
                             <a href="{{ $document->fileUrl() }}" target="_blank" title="Abrir documento" class="w-11 h-11 rounded-xl flex items-center justify-center {{ $document->fileIconClasses()['bg'] }} transition">
                                 <i class="fa-solid fa-{{ $document->fileIcon() }} text-lg {{ $document->fileIconClasses()['text'] }}"></i>
                             </a>
                         @endif
-                        @if ($document->isExternalLink())
-                            <a href="{{ $document->link }}" target="_blank" title="Abrir link" class="w-11 h-11 rounded-xl flex items-center justify-center {{ $document->linkIconClasses()['bg'] }} transition">
+                        @if ($document->safeLink())
+                            <a href="{{ $document->safeLink() }}" target="_blank" rel="noopener" title="Abrir link" class="w-11 h-11 rounded-xl flex items-center justify-center {{ $document->linkIconClasses()['bg'] }} transition">
                                 <i class="fa-solid fa-link text-lg {{ $document->linkIconClasses()['text'] }}"></i>
                             </a>
                         @endif

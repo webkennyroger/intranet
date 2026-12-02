@@ -6,8 +6,13 @@ use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Models\Media;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use App\Services\UploadRules;
+use Closure;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -19,7 +24,9 @@ use Livewire\WithFileUploads;
  * pasta/categoria e arquivo — que pode ser um upload novo (um único campo
  * de arrastar-e-soltar que aceita um ou vários arquivos de uma vez, igual
  * ao de Fotos) ou um arquivo já existente na Biblioteca de Mídia (evita
- * duplicar upload). Soltar vários arquivos de uma vez, só na criação, cria
+ * duplicar upload). O upload só aceita tipos de documento (ver
+ * ALLOWED_EXTENSIONS) e trocar o arquivo apaga o antigo do disco, se
+ * ninguém mais o usa. Soltar vários arquivos de uma vez, só na criação, cria
  * um Documento por arquivo (título = nome do arquivo), ignorando os campos
  * de título/descrição/link do formulário. Documento novo entra sempre
  * publicado — despublicar é uma ação separada na tabela, não um campo
@@ -28,6 +35,26 @@ use Livewire\WithFileUploads;
 class DocumentForm extends Component
 {
     use WithFileUploads;
+
+    /**
+     * Extensões aceitas no upload: documentos de escritório, planilhas,
+     * apresentações, texto, compactados e imagens comuns. O UploadRules
+     * confere tanto o nome dado pelo usuário quanto o conteúdo real do
+     * arquivo, tolerando Word/Excel/PowerPoint antigos que o libmagic informa
+     * como application/CDFV2.
+     *
+     * @var list<string>
+     */
+    public const ALLOWED_EXTENSIONS = [
+        'pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'csv', 'ppt', 'pptx', 'odp',
+        'txt', 'zip', 'rar', 'jpg', 'jpeg', 'png', 'webp',
+    ];
+
+    /**
+     * Tamanho máximo de cada arquivo, em KB (10 MB), bem abaixo do teto de
+     * 64 MB que o Livewire aceita no upload temporário.
+     */
+    public const MAX_FILE_SIZE_KB = 10240;
 
     public ?Document $document = null;
 
@@ -99,15 +126,21 @@ class DocumentForm extends Component
         $this->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
-            'link' => 'nullable|url|max:2048',
-            'files.*' => 'file|max:10240',
-            'documentCategoryId' => 'nullable',
+            'link' => 'nullable|url:http,https|max:2048',
+            'files.*' => $this->fileRules(),
+            'documentCategoryId' => $this->categoryRules(),
         ]);
 
-        $file = $this->files[0] ?? null;
-        $hasAnyFile = ($this->useExistingFile ? $this->existingFilePath : $file) || $this->link !== '';
+        if ($this->useExistingFile && $this->existingFilePath !== null && ! $this->existingFiles()->contains('path', $this->existingFilePath)) {
+            $this->addError('files', 'O arquivo escolhido não está mais disponível na Biblioteca de Mídia. Escolha outro.');
 
-        if (! $this->document && ! $hasAnyFile) {
+            return;
+        }
+
+        $file = $this->files[0] ?? null;
+        $hasFileOrLink = ($this->useExistingFile ? $this->existingFilePath : $file) || $this->document?->file_path || $this->link !== '';
+
+        if (! $hasFileOrLink) {
             $this->addError('files', 'Envie um arquivo, escolha um já existente na Biblioteca de Mídia, ou informe um link.');
 
             return;
@@ -123,15 +156,17 @@ class DocumentForm extends Component
         if ($this->useExistingFile && $this->existingFilePath) {
             $data['file_path'] = $this->existingFilePath;
         } elseif (! $this->useExistingFile && $file) {
-            $data['file_path'] = $file->store('documents', 'public');
+            $data['file_path'] = $this->storeFile($file);
         }
 
         if ($this->document) {
+            $oldFilePath = $this->document->file_path;
             $changes = ActivityLogger::diff($this->document, $data);
             $this->document->update($data);
             if ($changes !== []) {
                 ActivityLogger::updated($this->document, $changes);
             }
+            StoredFiles::replace($oldFilePath, $this->document->file_path);
             $this->dispatch('toast', title: 'Documento', message: 'Documento atualizado com sucesso.', variant: 'success');
         } else {
             $document = Document::create([...$data, 'is_published' => true]);
@@ -153,15 +188,15 @@ class DocumentForm extends Component
         abort_unless(auth()->user()->can('documents.create'), 403);
 
         $this->validate([
-            'files.*' => 'file|max:10240',
-            'documentCategoryId' => 'nullable',
+            'files.*' => $this->fileRules(),
+            'documentCategoryId' => $this->categoryRules(),
         ]);
 
         $categoryId = $this->documentCategoryId !== '' ? $this->documentCategoryId : null;
         $count = 0;
 
         foreach ($this->files as $uploadedFile) {
-            $path = $uploadedFile->store('documents', 'public');
+            $path = $this->storeFile($uploadedFile);
 
             $document = Document::create([
                 'title' => pathinfo($uploadedFile->getClientOriginalName(), PATHINFO_FILENAME),
@@ -180,14 +215,58 @@ class DocumentForm extends Component
     }
 
     /**
+     * Regras de cada arquivo novo enviado (um ou vários): só os tipos de
+     * ALLOWED_EXTENSIONS, pelo nome e pelo conteúdo real, e até MAX_FILE_SIZE_KB.
+     *
+     * @return list<string|Closure>
+     */
+    private function fileRules(): array
+    {
+        return ['file', ...UploadRules::types(self::ALLOWED_EXTENSIONS), 'max:'.self::MAX_FILE_SIZE_KB];
+    }
+
+    /**
+     * Grava o arquivo em documents/ com nome aleatório e a extensão certa (a
+     * do conteúdo real ou, no Office antigo detectado como OLE2, a enviada).
+     */
+    private function storeFile(TemporaryUploadedFile $file): string
+    {
+        return UploadRules::store($file, 'documents');
+    }
+
+    /**
+     * A pasta, quando informada, precisa ser uma pasta de Documentos que
+     * ainda existe (outra pessoa pode tê-la excluído com o formulário aberto)
+     * e não uma categoria de outro módulo, que divide a mesma tabela.
+     *
+     * @return list<mixed>
+     */
+    private function categoryRules(): array
+    {
+        return ['nullable', Rule::exists(DocumentCategory::class, 'id')->where('type', 'document')];
+    }
+
+    /**
+     * Nomes dos campos nas mensagens de erro de validação.
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return ['files.*' => 'arquivo', 'documentCategoryId' => 'pasta'];
+    }
+
+    /**
      * Arquivos já existentes (documentos cadastrados + uploads diretos da
      * Biblioteca de Mídia que não sejam imagem), pra reaproveitar sem
      * precisar enviar de novo. Não entra arquivo de capa de artigo, foto de
      * álbum ou foto do Conselho — só o que já é, de fato, um "documento".
+     * O save() confere o caminho escolhido contra esta lista, já que
+     * existingFilePath é uma propriedade pública que o navegador pode alterar.
      *
      * @return Collection<int, array{path: string, name: string, source: string}>
      */
-    private function existingFileOptions(): Collection
+    private function existingFiles(): Collection
     {
         $options = collect();
 
@@ -205,7 +284,17 @@ class DocumentForm extends Component
             }
         });
 
-        $options = $options->filter(fn (array $o) => Storage::disk('public')->exists($o['path']));
+        return $options->filter(fn (array $o) => Storage::disk('public')->exists($o['path']))->values();
+    }
+
+    /**
+     * Os arquivos de existingFiles() que batem com a busca digitada no seletor.
+     *
+     * @return Collection<int, array{path: string, name: string, source: string}>
+     */
+    private function existingFileOptions(): Collection
+    {
+        $options = $this->existingFiles();
 
         if ($this->existingFileSearch !== '') {
             $options = $options->filter(fn (array $o) => str_contains(strtolower($o['name']), strtolower($this->existingFileSearch)));
@@ -214,11 +303,13 @@ class DocumentForm extends Component
         return $options->values();
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.admin.documents.document-form', [
             'categories' => DocumentCategory::orderBy('name')->get(),
-            'existingFileOptions' => $this->existingFileOptions(),
+            'existingFileOptions' => $this->useExistingFile && ! $this->existingFileLabel ? $this->existingFileOptions() : collect(),
+            'allowedExtensions' => self::ALLOWED_EXTENSIONS,
+            'maxFileSizeMb' => intdiv(self::MAX_FILE_SIZE_KB, 1024),
         ]);
     }
 }

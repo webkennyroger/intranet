@@ -3,6 +3,8 @@
 use App\Livewire\Admin\Documents\DocumentForm;
 use App\Livewire\Admin\Documents\DocumentIndex;
 use App\Models\Document;
+use App\Models\User;
+use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -302,4 +304,85 @@ test('searching filters the documents table by title', function () {
         ->set('search', 'Licitação')
         ->assertSee('Edital de Licitação')
         ->assertDontSee('Outro Assunto');
+});
+
+test('shows the new document button only to a user with documents.create', function (array $permissions, bool $seesButton) {
+    $this->seed(AclSeeder::class);
+    $user = User::factory()->create();
+    $user->givePermissionTo($permissions);
+    $this->actingAs($user);
+
+    $component = Livewire::test(DocumentIndex::class);
+
+    $seesButton
+        ? $component->assertSeeHtml('wire:click="closeForm"')
+        : $component->assertDontSeeHtml('wire:click="closeForm"');
+})->with([
+    'with documents.create' => [['documents.view', 'documents.create'], true],
+    'without documents.create' => [['documents.view', 'documents.update', 'documents.delete'], false],
+]);
+
+test('a user with only documents.view sees the documents without any management action', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('documents.view');
+    $this->actingAs($viewer);
+    $document = Document::factory()->create(['title' => 'Regimento Interno']);
+
+    Livewire::test(DocumentIndex::class)
+        ->assertSee('Regimento Interno')
+        ->assertDontSeeHtml('wire:click="edit('.$document->id.')"')
+        ->assertDontSeeHtml('wire:click="togglePublish('.$document->id.')"')
+        ->assertDontSeeHtml('$wire.delete('.$document->id.')')
+        ->assertDontSeeHtml('wire:click="toggleSelectAllOnPage"')
+        ->assertDontSeeHtml('wire:model.live="selected"');
+});
+
+test('a user with update and delete permissions sees the management actions of each document', function () {
+    $this->seed(AclSeeder::class);
+    $manager = User::factory()->create();
+    $manager->givePermissionTo('documents.view', 'documents.update', 'documents.delete');
+    $this->actingAs($manager);
+    $document = Document::factory()->create();
+
+    Livewire::test(DocumentIndex::class)
+        ->assertSeeHtml('wire:click="edit('.$document->id.')"')
+        ->assertSeeHtml('wire:click="togglePublish('.$document->id.')"')
+        ->assertSeeHtml('$wire.delete('.$document->id.')')
+        ->assertSeeHtml('wire:click="toggleSelectAllOnPage"');
+});
+
+test('deleting the only document of the last page shows the previous page instead of an empty one', function () {
+    actingAsRole('Administrador');
+    $documents = Document::factory()->count(11)->sequence(fn ($sequence) => [
+        'title' => "Documento {$sequence->index}",
+        'created_at' => now()->subMinutes($sequence->index),
+    ])->create();
+
+    $component = Livewire::test(DocumentIndex::class)
+        ->call('gotoPage', 2)
+        ->call('delete', $documents->last()->id);
+
+    expect($component->instance()->documents)->toHaveCount(10)
+        ->and($component->instance()->documents->currentPage())->toBe(1);
+    $component->assertSee('Documento 0');
+});
+
+test('the admin list shows the document without a link as plain text instead of a dead link', function () {
+    actingAsRole('Administrador');
+    Document::factory()->create(['title' => 'Documento Sem Nada', 'file_path' => null, 'link' => null]);
+
+    Livewire::test(DocumentIndex::class)
+        ->assertSee('Documento Sem Nada')
+        ->assertDontSeeHtml('href=""');
+});
+
+test('the bulk delete button asks for confirmation with the number of selected documents', function () {
+    actingAsRole('Administrador');
+    $documents = Document::factory()->count(2)->create();
+
+    Livewire::test(DocumentIndex::class)
+        ->set('selected', $documents->pluck('id')->all())
+        ->assertDontSeeHtml('@js(')
+        ->assertSeeHtml("confirmAction('Confirma a exclusão de 2 documento(s) selecionado(s)?', () => \$wire.bulkDelete())");
 });

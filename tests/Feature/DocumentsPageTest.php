@@ -111,3 +111,57 @@ test('each folder shows the real count of published documents inside it', functi
 
     $response->assertSee('Cartilhas')->assertSee('2 arquivos');
 });
+
+test('a link-only document shows its link and no file on the documents page', function () {
+    $user = User::factory()->create();
+    Document::factory()->linkOnly()->create(['title' => 'Portal da Transparência', 'link' => 'https://exemplo.gov.br/transparencia']);
+
+    $this->actingAs($user)->get('/documentos')
+        ->assertOk()
+        ->assertSee('Portal da Transparência')
+        ->assertSeeHtml('href="https://exemplo.gov.br/transparencia"')
+        ->assertSeeHtml('title="Abrir link"')
+        ->assertDontSeeHtml('title="Abrir documento"')
+        ->assertDontSee(' KB');
+});
+
+test('a document with a file shows the file link and its size next to the folder', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+    $folder = DocumentCategory::factory()->create(['name' => 'Cartilhas']);
+    $document = Document::factory()->create(['title' => 'Cartilha do Servidor', 'file_path' => 'documents/cartilha.pdf', 'document_category_id' => $folder->id]);
+    Storage::disk('public')->put($document->file_path, str_repeat('a', 2048));
+
+    $this->actingAs($user)->get('/documentos')
+        ->assertOk()
+        ->assertSee('Cartilha do Servidor')
+        ->assertSeeHtml('title="Abrir documento"')
+        ->assertSee('2 KB');
+});
+
+test('a published document whose folder was deleted still appears on the documents page', function () {
+    $user = User::factory()->create();
+    $folder = DocumentCategory::factory()->create(['name' => 'Pasta Antiga']);
+    Document::factory()->create(['title' => 'Documento Sem Pasta', 'document_category_id' => $folder->id]);
+    $folder->delete();
+
+    $this->actingAs($user)->get('/documentos')
+        ->assertOk()
+        ->assertSee('Documento Sem Pasta')
+        ->assertDontSee('Pasta Antiga');
+});
+
+test('the documents list returns to the last page when the current page no longer exists', function () {
+    $this->actingAs(User::factory()->create());
+    $documents = Document::factory()->count(11)->sequence(fn ($sequence) => [
+        'title' => "Documento {$sequence->index}",
+        'created_at' => now()->subMinutes($sequence->index),
+    ])->create(['is_published' => true]);
+
+    $component = Livewire::test(DocumentsIndex::class)->call('gotoPage', 2);
+    $documents->last()->delete();
+    $component->call('$refresh');
+
+    expect($component->instance()->documents)->toHaveCount(10)
+        ->and($component->instance()->documents->currentPage())->toBe(1);
+});

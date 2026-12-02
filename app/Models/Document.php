@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Documento institucional disponibilizado para consulta/download pelos
@@ -41,17 +42,22 @@ class Document extends Model
     }
 
     /**
+     * O link só vale como href se for http/https: dado antigo, de antes da
+     * validação, pode ter outro esquema (ftp:, file:, data:, javascript:).
+     */
+    public function safeLink(): ?string
+    {
+        return filled($this->link) && Str::isUrl($this->link, ['http', 'https']) ? $this->link : null;
+    }
+
+    /**
      * Link "principal" do documento, pra quando só dá pra mostrar uma
      * ação (ex.: tabela do admin): o link, se houver, senão o arquivo
      * enviado.
      */
     public function url(): ?string
     {
-        if ($this->isExternalLink()) {
-            return $this->link;
-        }
-
-        return $this->fileUrl();
+        return $this->safeLink() ?? $this->fileUrl();
     }
 
     /**

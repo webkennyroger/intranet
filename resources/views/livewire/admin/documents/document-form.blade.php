@@ -5,8 +5,9 @@
     já existente na Biblioteca de Mídia (evita duplicar) ou um upload novo
     num único campo de arrastar-e-soltar (igual ao de Fotos) que aceita um
     ou vários arquivos de uma vez: soltar vários, só na criação, cria um
-    Documento por arquivo (título = nome do arquivo). Documento novo entra
-    sempre publicado — despublicar é uma ação separada na tabela (ícone de
+    Documento por arquivo (título = nome do arquivo). O upload só aceita os
+    tipos de DocumentForm::ALLOWED_EXTENSIONS. Documento novo entra sempre
+    publicado — despublicar é uma ação separada na tabela (ícone de
     publicar/despublicar), não um campo deste formulário.
 --}}
 <form wire:submit="save" class="space-y-4">
@@ -58,7 +59,7 @@
                 <input type="text" wire:model.live.debounce.300ms="existingFileSearch" placeholder="Buscar arquivo..." class="w-full rounded-xl px-4 py-2.5 text-sm mb-2" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
                 <div class="max-h-48 overflow-y-auto rounded-xl" style="border: 1px solid var(--border-color);">
                     @forelse ($existingFileOptions as $option)
-                        <button type="button" wire:click="pickExistingFile(@js($option['path']), @js($option['name']))" class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition hover:bg-[var(--bg-hover)]" style="border-bottom: 1px solid var(--border-color); color: var(--text-primary);">
+                        <button type="button" wire:key="existing-file-{{ $loop->index }}" wire:click="pickExistingFile(@js($option['path']), @js($option['name']))" class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition hover:bg-(--bg-hover)" style="border-bottom: 1px solid var(--border-color); color: var(--text-primary);">
                             <span class="truncate"><i class="fa-solid fa-file mr-1.5 opacity-60"></i>{{ $option['name'] }}</span>
                             <x-ui.badge variant="info">{{ $option['source'] }}</x-ui.badge>
                         </button>
@@ -75,13 +76,14 @@
             <x-ui.file-upload
                 wire:model="files"
                 :multiple="! $document"
-                hint="Qualquer tipo de arquivo (máx. 10 MB cada). Pode selecionar ou arrastar vários de uma vez."
+                :accept="'.'.implode(',.', $allowedExtensions)"
+                :hint="'PDF, Word, Excel, PowerPoint, OpenDocument, texto, CSV, ZIP, RAR e imagens (JPG, PNG, WebP) — máx. '.$maxFileSizeMb.' MB cada. Pode selecionar ou arrastar vários de uma vez.'"
             />
 
             @if (count($files) > 0)
                 <ul class="text-xs space-y-1 mt-2" style="color: var(--text-secondary);">
                     @foreach ($files as $index => $pendingFile)
-                        <li class="flex items-center justify-between gap-2 rounded-lg px-3 py-1.5" style="background-color: var(--bg-elevated);">
+                        <li wire:key="pending-file-{{ $pendingFile->getFilename() }}" class="flex items-center justify-between gap-2 rounded-lg px-3 py-1.5" style="background-color: var(--bg-elevated);">
                             <span class="truncate"><i class="fa-solid fa-file mr-1.5 opacity-60"></i>{{ $pendingFile->getClientOriginalName() }}</span>
                             <x-ui.tooltip text="Remover arquivo" class="shrink-0">
                                 <button type="button" wire:click="removeFile({{ $index }})" style="color: var(--text-muted);">

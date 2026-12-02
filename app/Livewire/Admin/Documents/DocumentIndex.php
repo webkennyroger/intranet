@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Admin\Documents;
 
-use App\Livewire\Concerns\ComputesWeeklyTrend;
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use Illuminate\Contracts\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -14,13 +17,14 @@ use Livewire\WithPagination;
 
 /**
  * Tela admin "Documentos": aba "Documentos" lista os documentos cadastrados
- * (editar, publicar/despublicar, excluir); aba "Pastas" gerencia as
- * categorias usadas para organizá-los (criar, editar, excluir — excluir uma
- * pasta não exclui os documentos dela, eles só ficam sem pasta).
+ * (editar, publicar/despublicar, excluir — excluir também apaga o arquivo
+ * enviado do disco, se nenhum outro registro o usa); aba "Pastas" gerencia
+ * as categorias usadas para organizá-los (criar, editar, excluir — excluir
+ * uma pasta não exclui os documentos dela, eles só ficam sem pasta).
  */
 class DocumentIndex extends Component
 {
-    use ComputesWeeklyTrend, WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $activeTab = 'documentos';
 
@@ -126,6 +130,16 @@ class DocumentIndex extends Component
         $this->cancelCategoryEdit();
     }
 
+    /**
+     * Nomes dos campos do formulário de pasta nas mensagens de erro.
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return ['categoryName' => 'nome', 'categoryIcon' => 'ícone', 'categoryColor' => 'cor'];
+    }
+
     public function deleteCategory(int $categoryId): void
     {
         abort_unless(auth()->user()->can('documents.delete'), 403);
@@ -155,9 +169,7 @@ class DocumentIndex extends Component
     {
         abort_unless(auth()->user()->can('documents.delete'), 403);
 
-        $document = Document::findOrFail($documentId);
-        $document->delete();
-        ActivityLogger::deleted($document);
+        $this->deleteDocument(Document::findOrFail($documentId));
         $this->dispatch('toast', title: 'Documento', message: 'Documento excluído com sucesso.', variant: 'danger');
     }
 
@@ -216,8 +228,7 @@ class DocumentIndex extends Component
         $documents = Document::whereIn('id', $this->selected)->get();
 
         foreach ($documents as $document) {
-            $document->delete();
-            ActivityLogger::deleted($document);
+            $this->deleteDocument($document);
         }
 
         $this->selected = [];
@@ -225,16 +236,33 @@ class DocumentIndex extends Component
     }
 
     /**
+     * Exclui o documento, registra no histórico e apaga o arquivo enviado do
+     * disco — só se, depois da exclusão, nenhum outro registro (outro
+     * documento, evento, Biblioteca de Mídia...) ainda usa o mesmo caminho.
+     * Documento só com link não tem arquivo (file_path nulo): nada a apagar.
+     */
+    private function deleteDocument(Document $document): void
+    {
+        $document->delete();
+        ActivityLogger::deleted($document);
+        StoredFiles::deleteIfUnreferenced($document->file_path);
+    }
+
+    /**
      * Isolada num island (ver document-index.blade.php): precisa estar
      * acessível via $this-> porque islands não têm acesso a variáveis de
      * view vindas de fora deles, só a propriedades/métodos do componente.
+     *
+     * @return LengthAwarePaginator<int, Document>
      */
     #[Computed]
-    public function documents()
+    public function documents(): LengthAwarePaginator
     {
-        return Document::with('category')
-            ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
-            ->latest()->paginate(10);
+        return $this->paginateClamped(
+            Document::with('category')
+                ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+                ->latest()
+        );
     }
 
     #[Computed]
@@ -243,16 +271,11 @@ class DocumentIndex extends Component
         return $this->documents->isNotEmpty() && array_diff($this->documents->pluck('id')->all(), $this->selected) === [];
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.admin.documents.document-index', [
             'editingDocument' => $this->editingDocumentId ? Document::find($this->editingDocumentId) : null,
             'totalDocuments' => Document::count(),
-            'totalDocumentsTrend' => $this->weeklyTrend(Document::query(), 'created_at'),
-            'publishedDocuments' => Document::where('is_published', true)->count(),
-            'publishedDocumentsTrend' => $this->weeklyTrend(Document::query()->where('is_published', true), 'created_at'),
-            'draftDocuments' => Document::where('is_published', false)->count(),
-            'draftDocumentsTrend' => $this->weeklyTrend(Document::query()->where('is_published', false), 'created_at'),
             'categories' => DocumentCategory::withCount('documents')->orderBy('name')->get(),
         ])->layout('layouts.admin', ['title' => 'Documentos']);
     }
