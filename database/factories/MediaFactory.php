@@ -20,7 +20,7 @@ class MediaFactory extends Factory
         return [
             'name' => fake()->word().'.jpg',
             'path' => 'media/'.fake()->uuid().'.jpg',
-            'source' => fake()->randomElement(['Mural', 'Documentos', 'Fotos', 'Conselho']),
+            'source' => fake()->randomElement(['Mural', 'Documentos', 'Galeria', 'Conselho Superior']),
             'user_id' => null,
         ];
     }

@@ -3,9 +3,31 @@
 use App\Livewire\Admin\Birthdays\BirthdayBannerForm;
 use App\Livewire\Admin\Birthdays\BirthdayBannerIndex;
 use App\Models\BirthdayBanner;
+use App\Models\Media;
+use App\Models\User;
+use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
+
+/**
+ * Usuário de um papel personalizado que recebe só as permissões informadas.
+ *
+ * @param  array<int, string>  $permissions
+ */
+function userAllowedOnBirthdayBanners(array $permissions): User
+{
+    test()->seed(AclSeeder::class);
+
+    $role = Role::create(['name' => 'Editor de banners de teste', 'guard_name' => 'web']);
+    $role->givePermissionTo($permissions);
+
+    $user = User::factory()->create();
+    $user->assignRole($role);
+
+    return $user;
+}
 
 test('the management page always lists all 12 months, even with no banners cadastrados', function () {
     actingAsRole('Administrador');
@@ -155,4 +177,124 @@ test('a Defensor cannot delete a birthday banner', function () {
     Livewire::test(BirthdayBannerIndex::class)->call('delete', $banner->id);
 
     expect(BirthdayBanner::find($banner->id))->not->toBeNull();
+});
+
+test('deleting a banner removes its image file from the disk', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $banner = BirthdayBanner::factory()->create(['image_path' => 'birthdays/julho.jpg']);
+    Storage::disk('public')->put($banner->image_path, 'fake');
+
+    Livewire::test(BirthdayBannerIndex::class)->call('delete', $banner->id);
+
+    $this->assertModelMissing($banner);
+    Storage::disk('public')->assertMissing('birthdays/julho.jpg');
+});
+
+test('deleting a banner keeps its image file while another record still uses it', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $banner = BirthdayBanner::factory()->create(['image_path' => 'birthdays/compartilhado.jpg']);
+    Media::factory()->create(['path' => 'birthdays/compartilhado.jpg']);
+    Storage::disk('public')->put($banner->image_path, 'fake');
+
+    Livewire::test(BirthdayBannerIndex::class)->call('delete', $banner->id);
+
+    $this->assertModelMissing($banner);
+    Storage::disk('public')->assertExists('birthdays/compartilhado.jpg');
+});
+
+test('replacing the image of a banner removes the previous file from the disk', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $banner = BirthdayBanner::factory()->create(['image_path' => 'birthdays/antiga.jpg']);
+    Storage::disk('public')->put('birthdays/antiga.jpg', 'antiga');
+
+    Livewire::test(BirthdayBannerForm::class, ['banner' => $banner])
+        ->set('image', UploadedFile::fake()->image('nova.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('public')->assertMissing('birthdays/antiga.jpg');
+    Storage::disk('public')->assertExists($banner->refresh()->image_path);
+});
+
+test('replacing the image of a banner keeps the previous file while another record still uses it', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $banner = BirthdayBanner::factory()->create(['image_path' => 'birthdays/antiga.jpg']);
+    Media::factory()->create(['path' => 'birthdays/antiga.jpg']);
+    Storage::disk('public')->put('birthdays/antiga.jpg', 'antiga');
+
+    Livewire::test(BirthdayBannerForm::class, ['banner' => $banner])
+        ->set('image', UploadedFile::fake()->image('nova.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('public')->assertExists('birthdays/antiga.jpg');
+});
+
+test('replacing the image never deletes the file named by the existingImage property the browser sends', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $banner = BirthdayBanner::factory()->create(['image_path' => 'birthdays/antiga.jpg']);
+    Storage::disk('public')->put('birthdays/antiga.jpg', 'antiga');
+    Storage::disk('public')->put('documents/alheio.pdf', 'de outro módulo, sem registro nenhum');
+
+    Livewire::test(BirthdayBannerForm::class, ['banner' => $banner])
+        ->set('existingImage', 'documents/alheio.pdf')
+        ->set('image', UploadedFile::fake()->image('nova.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('public')->assertExists('documents/alheio.pdf');
+    Storage::disk('public')->assertMissing('birthdays/antiga.jpg');
+});
+
+test('rejects a banner image that is not a web-friendly jpg, png, gif or webp', function (string $name, string $mime) {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+
+    Livewire::test(BirthdayBannerForm::class)
+        ->set('month', '6')
+        ->set('image', UploadedFile::fake()->create($name, 10, $mime))
+        ->call('save')
+        ->assertHasErrors(['image']);
+
+    expect(BirthdayBanner::count())->toBe(0);
+})->with([
+    'bmp' => ['banner.bmp', 'image/bmp'],
+    'heic' => ['banner.heic', 'image/heic'],
+    'avif' => ['banner.avif', 'image/avif'],
+    'svg' => ['banner.svg', 'image/svg+xml'],
+    'html page' => ['banner.html', 'text/html'],
+]);
+
+test('names the image field in Portuguese in the missing image error', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(BirthdayBannerForm::class)
+        ->set('month', '5')
+        ->call('save')
+        ->assertSee('O campo imagem é obrigatório.');
+});
+
+test('hides the edit and publish actions from a user who cannot update banners', function () {
+    $this->actingAs(userAllowedOnBirthdayBanners(['birthday-banners.view', 'birthday-banners.delete']));
+    BirthdayBanner::factory()->create();
+
+    Livewire::test(BirthdayBannerIndex::class)
+        ->assertSee('Excluir')
+        ->assertDontSee('Editar')
+        ->assertDontSee('Despublicar');
+});
+
+test('shows the edit and publish actions, but not the delete one, to a user who can only update banners', function () {
+    $this->actingAs(userAllowedOnBirthdayBanners(['birthday-banners.view', 'birthday-banners.update']));
+    BirthdayBanner::factory()->create();
+
+    Livewire::test(BirthdayBannerIndex::class)
+        ->assertSee('Editar')
+        ->assertSee('Despublicar')
+        ->assertDontSee('Excluir');
 });

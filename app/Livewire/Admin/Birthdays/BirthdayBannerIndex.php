@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Birthdays;
 
 use App\Models\BirthdayBanner;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -42,12 +43,6 @@ class BirthdayBannerIndex extends Component
         $this->prefillMonth = $month;
     }
 
-    public function closeForm(): void
-    {
-        $this->editingBannerId = null;
-        $this->prefillMonth = null;
-    }
-
     public function togglePublish(int $bannerId): void
     {
         abort_unless(auth()->user()->can('birthday-banners.update'), 403);
@@ -66,6 +61,7 @@ class BirthdayBannerIndex extends Component
         $banner = BirthdayBanner::findOrFail($bannerId);
         $banner->delete();
         ActivityLogger::deleted($banner);
+        StoredFiles::deleteIfUnreferenced($banner->image_path);
         $this->dispatch('toast', title: 'Banner de Aniversariantes', message: 'Banner excluído com sucesso.', variant: 'danger');
     }
 

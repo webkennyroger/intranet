@@ -7,13 +7,16 @@ tamanho reais, lista de arquivos recentes e um resumo com gráfico de
 rosca. O botão "Upload" só funciona depois de escolher uma pasta — essa
 pasta define a categoria do arquivo enviado direto aqui (sem dono
 próprio); os demais arquivos pertencem a um conteúdo real (artigo, foto,
-documento, evento, banner ou membro do conselho) e só podem ser
-renomeados/excluídos a partir desse conteúdo. Imagens abrem no
-x-ui.lightbox (componente reutilizável): tela cheia, setas de
-navegação, loop, teclado (←/→/Esc) e swipe no touch.
+documento, evento ou banner) e as ações de renomear/excluir de cada um
+só aparecem para quem tem a permissão do módulo dono (excluir o arquivo
+de um banner exclui o banner inteiro, e o texto da confirmação avisa).
+Imagens abrem no x-ui.lightbox (componente reutilizável): tela cheia,
+setas de navegação, loop, teclado (←/→/Esc) e swipe no touch.
 --}}
 @php
     $imageItems = $media->where('type', 'image')->map(fn($item) => ['url' => $item['url'], 'name' => $item['name']])->values();
+
+    $uploadAccept = collect(\App\Livewire\Admin\MediaLibraryIndex::UPLOAD_EXTENSIONS)->map(fn (string $extension) => ".{$extension}")->implode(',');
 
     $totalForChart = max($totalCount, 1);
     $circumference = 2 * M_PI * 40;
@@ -74,7 +77,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
             const file = this.selectedFile;
             if (!file || !file.canDelete) return;
 
-            confirmAction('Confirma a exclusão deste arquivo?', () => {
+            confirmAction(file.confirmation, () => {
                 $wire.deleteItem(file.ownerType, file.ownerId, file.fieldIndex ?? null);
                 this.selectedFile = null;
             });
@@ -153,7 +156,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                     <div class="flex items-center gap-3">
                         @if ($view === 'list' && count($selected) > 0)
                             <span class="text-xs font-semibold" style="color: var(--text-muted);">{{ count($selected) }} selecionado(s)</span>
-                            <button type="button" @click="confirmAction('Confirma a exclusão de {{ count($selected) }} arquivo(s) selecionado(s)?', () => $wire.bulkDelete())" class="text-xs font-semibold text-red-600 hover:underline">
+                            <button type="button" @click="confirmAction(@js(\App\Livewire\Admin\MediaLibraryIndex::bulkDeleteConfirmation($selected)), () => $wire.bulkDelete())" class="text-xs font-semibold text-red-600 hover:underline">
                                 <i class="fa-solid fa-trash mr-1"></i> Excluir selecionados
                             </button>
                             <button type="button" wire:click="deselectAll" class="text-xs font-semibold hover:underline" style="color: var(--text-muted);">Cancelar</button>
@@ -184,7 +187,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                         @foreach ($media as $item)
                             <div class="group rounded-xl p-3 shadow-sm hover:shadow-md transition-all"
                                 style="background-color: var(--bg-card); border: 1px solid var(--border-color);"
-                                wire:key="media-{{ $item['path'] }}">
+                                wire:key="media-{{ \App\Livewire\Admin\MediaLibraryIndex::selectionKey($item) }}:{{ $item['source'] }}">
                                 @if ($item['type'] === 'image')
                                     {{-- Imagens abrem no lightbox nativo, com navegação entre todas as imagens da página --}}
                                     <div @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: @js($imageItems), index: {{ $imageIndex }} } }))"
@@ -203,7 +206,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                             <div class="absolute right-1.5 top-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <x-ui.tooltip text="Excluir" position="left">
                                                     <button
-                                                        @click.stop="confirmAction('Confirma a exclusão deste arquivo?', () => $wire.{{ \App\Livewire\Admin\MediaLibraryIndex::deleteAction($item) }})"
+                                                        @click.stop="confirmAction(@js(\App\Livewire\Admin\MediaLibraryIndex::deleteConfirmation($item)), () => $wire.{{ \App\Livewire\Admin\MediaLibraryIndex::deleteAction($item) }})"
                                                         class="w-7 h-7 rounded-md flex items-center justify-center"
                                                         style="background-color: var(--bg-card); color: var(--text-primary);">
                                                         <i class="fa-solid fa-trash text-xs"></i>
@@ -215,7 +218,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                     @php $imageIndex++; @endphp
                                 @else
                                     {{-- Documentos abrem na prévia simples (lightbox é só pra imagem) --}}
-                                    <div @click="openPreview(@js(['url' => $item['url'], 'name' => $item['name'], 'type' => $item['type'], 'size' => \App\Livewire\Admin\MediaLibraryIndex::formatSize($item['size']), 'date' => $item['date']->diffForHumans(), 'source' => $item['source']]))"
+                                    <div @click="openPreview(@js(['url' => $item['url'], 'name' => $item['name'], 'type' => $item['type'], 'size' => \App\Livewire\Admin\MediaLibraryIndex::formatSize($item['size']), 'date' => $item['date']->locale('pt_BR')->diffForHumans(), 'source' => $item['source']]))"
                                         class="relative grid aspect-square place-items-center rounded-lg overflow-hidden cursor-pointer bg-linear-to-br {{ $item['gradient'] }}">
                                         <i class="fa-solid fa-{{ $item['icon'] }} text-2xl"
                                             style="color: var(--text-secondary);"></i>
@@ -230,7 +233,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                             <div class="absolute right-1.5 top-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 <x-ui.tooltip text="Excluir" position="left">
                                                     <button
-                                                        @click.stop="confirmAction('Confirma a exclusão deste arquivo?', () => $wire.{{ \App\Livewire\Admin\MediaLibraryIndex::deleteAction($item) }})"
+                                                        @click.stop="confirmAction(@js(\App\Livewire\Admin\MediaLibraryIndex::deleteConfirmation($item)), () => $wire.{{ \App\Livewire\Admin\MediaLibraryIndex::deleteAction($item) }})"
                                                         class="w-7 h-7 rounded-md flex items-center justify-center"
                                                         style="background-color: var(--bg-card); color: var(--text-primary);">
                                                         <i class="fa-solid fa-trash text-xs"></i>
@@ -245,7 +248,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                 <div class="mt-1 flex items-center justify-between text-[10px]"
                                     style="color: var(--text-muted);">
                                     <span>{{ \App\Livewire\Admin\MediaLibraryIndex::formatSize($item['size']) }}</span>
-                                    <span>{{ $item['date']->diffForHumans() }}</span>
+                                    <span>{{ $item['date']->locale('pt_BR')->diffForHumans() }}</span>
                                 </div>
                             </div>
                         @endforeach
@@ -273,18 +276,18 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                     'icon' => $item['icon'] ?? null,
                                     'gradient' => $item['gradient'] ?? null,
                                     'size' => \App\Livewire\Admin\MediaLibraryIndex::formatSize($item['size']),
-                                    'date' => $item['date']->format('d/m/Y H:i'),
+                                    'date' => $item['date']->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm'),
                                     'source' => $item['source'],
                                     'path' => $item['path'],
-                                    'mediaId' => $item['mediaId'],
                                     'ownerType' => $item['ownerType'],
                                     'ownerId' => $item['ownerId'],
                                     'fieldIndex' => $item['fieldIndex'],
                                     'canRename' => $item['canRename'],
                                     'canDelete' => $item['canDelete'],
+                                    'confirmation' => \App\Livewire\Admin\MediaLibraryIndex::deleteConfirmation($item),
                                 ]);
                             @endphp
-                            <tr wire:key="media-row-{{ $item['path'] }}">
+                            <tr wire:key="media-row-{{ \App\Livewire\Admin\MediaLibraryIndex::selectionKey($item) }}:{{ $item['source'] }}">
                                 <td class="px-4 py-3">
                                     @if ($item['canDelete'])
                                         <x-ui.table-checkbox wire:model.live="selected" value="{{ \App\Livewire\Admin\MediaLibraryIndex::selectionKey($item) }}" />
@@ -307,7 +310,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                         @php $imageIndex++; @endphp
                                     @else
                                         <button type="button"
-                                            @click="openPreview(@js(['url' => $item['url'], 'name' => $item['name'], 'type' => $item['type'], 'size' => \App\Livewire\Admin\MediaLibraryIndex::formatSize($item['size']), 'date' => $item['date']->diffForHumans(), 'source' => $item['source']]))"
+                                            @click="openPreview(@js(['url' => $item['url'], 'name' => $item['name'], 'type' => $item['type'], 'size' => \App\Livewire\Admin\MediaLibraryIndex::formatSize($item['size']), 'date' => $item['date']->locale('pt_BR')->diffForHumans(), 'source' => $item['source']]))"
                                             class="flex items-center gap-3 hover:underline cursor-pointer"
                                             style="color: var(--text-primary);">
                                             <span
@@ -324,7 +327,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                             class="fa-solid fa-{{ \App\Livewire\Admin\MediaLibraryIndex::sourceIcon($item['source']) }} mr-1"></i>{{ $item['source'] }}</x-ui.badge>
                                     <span class="text-xs ml-1"
                                         style="color: var(--text-muted);">{{ \App\Livewire\Admin\MediaLibraryIndex::formatSize($item['size']) }}
-                                        · {{ $item['date']->diffForHumans() }}</span>
+                                        · {{ $item['date']->locale('pt_BR')->diffForHumans() }}</span>
                                 </td>
                                 <td class="px-6 py-3">
                                     <x-ui.dropdown align="right" width="48">
@@ -341,7 +344,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
                                             <x-ui.context-item icon="pencil" @click="$wire.openRenameModal({{ \Illuminate\Support\Js::from($item['ownerType']) }}, {{ $item['ownerId'] }}, {{ \Illuminate\Support\Js::from($item['name']) }})">Renomear</x-ui.context-item>
                                         @endif
                                         @if ($item['canDelete'])
-                                            <x-ui.context-item icon="trash" danger @click="confirmAction('Confirma a exclusão deste arquivo?', () => $wire.{{ \App\Livewire\Admin\MediaLibraryIndex::deleteAction($item) }})">Excluir</x-ui.context-item>
+                                            <x-ui.context-item icon="trash" danger @click="confirmAction({{ \Illuminate\Support\Js::from(\App\Livewire\Admin\MediaLibraryIndex::deleteConfirmation($item)) }}, () => $wire.{{ \App\Livewire\Admin\MediaLibraryIndex::deleteAction($item) }})">Excluir</x-ui.context-item>
                                         @endif
                                     </x-ui.dropdown>
                                 </td>
@@ -358,15 +361,18 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
 
         <!-- Barra Lateral Direita: upload + resumo com gráfico de rosca (como no Velzon file-manager) -->
         <div class="space-y-4 lg:sticky lg:top-4">
-            <x-ui.card>
-                <x-ui.file-upload
-                    wire:model="newMediaFiles"
-                    multiple
-                    :disabled="$source === ''"
-                    :error="$errors->first('newMediaFiles') ?: $errors->first('newMediaFiles.*')"
-                    :hint="$source === '' ? 'Selecione uma origem abaixo antes de enviar.' : 'Pode selecionar ou arrastar um ou vários arquivos de uma vez.'"
-                />
-            </x-ui.card>
+            @can('media.create')
+                <x-ui.card>
+                    <x-ui.file-upload
+                        wire:model="newMediaFiles"
+                        multiple
+                        :accept="$uploadAccept"
+                        :disabled="$source === ''"
+                        :error="$errors->first('newMediaFiles') ?: $errors->first('newMediaFiles.*')"
+                        :hint="$source === '' ? 'Selecione uma pasta antes de enviar.' : 'Imagens, PDF, Word, Excel ou PowerPoint de até '.(\App\Livewire\Admin\MediaLibraryIndex::UPLOAD_MAX_KB / 1024).' MB cada. Pode selecionar ou arrastar vários arquivos.'"
+                    />
+                </x-ui.card>
+            @endcan
 
             <x-ui.card>
             <template x-if="!selectedFile">
@@ -578,7 +584,7 @@ navegação, loop, teclado (←/→/Esc) e swipe no touch.
         </div>
     </div>
 
-    <!-- Modal: Renomear arquivo (só pros enviados direto aqui, via Media) -->
+    <!-- Modal: Renomear (arquivo solto, foto, documento ou artigo — só o nome exibido muda, nunca o arquivo no disco) -->
     <x-ui.modal name="media-rename" maxWidth="sm">
         <x-slot:header>
             <div class="flex items-center gap-3">

@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Arquivo enviado direto na Biblioteca de Mídia, sem pertencer a nenhum
@@ -17,9 +16,4 @@ class Media extends Model
     protected $table = 'media';
 
     protected $fillable = ['name', 'path', 'source', 'user_id'];
-
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class);
-    }
 }

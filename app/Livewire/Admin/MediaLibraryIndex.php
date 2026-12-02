@@ -9,10 +9,15 @@ use App\Models\Event;
 use App\Models\Media;
 use App\Models\Photo;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use App\Services\UploadRules;
+use Closure;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -29,16 +34,55 @@ use Livewire\WithPagination;
  * (Documentos ou Fotos), já que não têm um registro próprio de onde vieram.
  * Renomear/excluir aqui agem sobre o conteúdo real dono do arquivo (Article,
  * Photo, Document, Media, BirthdayBanner ou um campo específico de Event) —
- * cada "ownerType" decide o que é seguro fazer; evento e banner não entram
- * em "canRename" porque o nome exibido já é o título/nome do próprio
- * registro, não um rótulo do arquivo em si. Vídeos não entram porque hoje
- * são só links de embed (YouTube/Vimeo), não upload.
+ * cada "ownerType" decide o que é seguro fazer (e qual permissão exige, ver
+ * PERMISSIONS); evento e banner não entram em "canRename" porque o nome
+ * exibido já é o título/nome do próprio registro, não um rótulo do arquivo
+ * em si. Vídeos não entram porque hoje são só links de embed
+ * (YouTube/Vimeo), não upload.
+ *
+ * Três regras valem para todo o arquivo: documento que só tem link (sem
+ * arquivo enviado) não aparece, porque não há arquivo; a imagem de um banner
+ * de aniversariantes é obrigatória (a coluna não aceita nulo), então excluí-la
+ * aqui exclui o banner inteiro; e nenhum arquivo sai do disco sem passar
+ * pelo `StoredFiles`, depois de o registro ser excluído/atualizado, já que o
+ * mesmo caminho pode estar em uso por outro módulo.
  */
 class MediaLibraryIndex extends Component
 {
     use WithFileUploads, WithPagination;
 
     private const PER_PAGE = 9;
+
+    /**
+     * Extensões aceitas no upload direto (imagens e documentos de escritório),
+     * conferidas pelo nome e pelo conteúdo real do arquivo (UploadRules::types,
+     * que também aceita .doc/.xls/.ppt antigos) — o arquivo vai pro disco
+     * público, então HTML, SVG ou scripts ficam de fora.
+     *
+     * @var list<string>
+     */
+    public const UPLOAD_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx'];
+
+    /** Tamanho máximo, em KB, de cada arquivo enviado direto aqui (10 MB), abaixo do teto de 64 MB do upload. */
+    public const UPLOAD_MAX_KB = 10240;
+
+    /**
+     * Permissão exigida para renomear/excluir um item, por "ownerType": quem
+     * não a tem nem vê o botão (flags canRename/canDelete) e as actions
+     * respondem 403. Evento e artigo só perdem o arquivo (capa/anexo), nunca o
+     * registro, por isso excluir pede "update"; mídia solta, foto, documento e
+     * banner são excluídos por inteiro e pedem "delete".
+     *
+     * @var array<string, array{rename?: string, delete: string}>
+     */
+    private const PERMISSIONS = [
+        'media' => ['rename' => 'media.update', 'delete' => 'media.delete'],
+        'photo' => ['rename' => 'photos.update', 'delete' => 'photos.delete'],
+        'document' => ['rename' => 'documents.update', 'delete' => 'documents.delete'],
+        'event' => ['delete' => 'events.update'],
+        'article' => ['rename' => 'articles.update', 'delete' => 'articles.update'],
+        'birthday-banner' => ['delete' => 'birthday-banners.delete'],
+    ];
 
     /**
      * Pastas-raiz (Fotos/Documentos, por tipo de arquivo) e as subpastas
@@ -98,7 +142,7 @@ class MediaLibraryIndex extends Component
         $items = $this->allMedia;
 
         if ($this->search !== '') {
-            $items = $items->filter(fn (array $item) => str_contains(strtolower($item['name']), strtolower($this->search)));
+            $items = $items->filter(fn (array $item) => Str::contains($item['name'], $this->search, ignoreCase: true));
         }
 
         return $items->values();
@@ -179,7 +223,19 @@ class MediaLibraryIndex extends Component
     {
         abort_unless(auth()->user()->can('media.create'), 403);
 
-        $this->validate(['newMediaFiles.*' => 'file|max:10240']);
+        try {
+            $this->validate(
+                ['newMediaFiles.*' => ['file', ...UploadRules::types(self::UPLOAD_EXTENSIONS), 'max:'.self::UPLOAD_MAX_KB]],
+                attributes: ['newMediaFiles.*' => 'arquivo'],
+            );
+        } catch (ValidationException $exception) {
+            // O Livewire acrescenta os próximos envios a esta lista: sem
+            // esvaziá-la, o arquivo recusado ficaria nela e faria todo envio
+            // seguinte falhar de novo até recarregar a página.
+            $this->newMediaFiles = [];
+
+            throw $exception;
+        }
 
         // Regra: só pode enviar depois de escolher uma pasta — é ela que
         // define onde o arquivo aparece/pertence, em vez de cair numa
@@ -194,7 +250,8 @@ class MediaLibraryIndex extends Component
         $count = 0;
 
         foreach ($this->newMediaFiles as $file) {
-            $path = $file->store('media', 'public');
+            // Não é ->store(): o Office antigo aceito como OLE2 ficaria sem extensão.
+            $path = UploadRules::store($file, 'media');
 
             Media::create([
                 'name' => $file->getClientOriginalName(),
@@ -211,11 +268,12 @@ class MediaLibraryIndex extends Component
 
     public function deleteMedia(int $mediaId): void
     {
-        abort_unless(auth()->user()->can('media.delete'), 403);
+        $this->authorizeItem('media', 'delete');
 
         $media = Media::findOrFail($mediaId);
-        Storage::disk('public')->delete($media->path);
         $media->delete();
+        StoredFiles::deleteIfUnreferenced($media->path);
+
         $this->maybeDispatchDeleteToast('Arquivo excluído com sucesso.');
     }
 
@@ -227,76 +285,153 @@ class MediaLibraryIndex extends Component
         $this->dispatch('open-modal', 'media-rename');
     }
 
+    /**
+     * Renomear só troca o nome exibido (rótulo do arquivo solto, legenda da
+     * foto, título do documento ou do artigo): o caminho do arquivo no disco
+     * nunca muda, então nenhuma coluna que o referencia fica quebrada. Nome
+     * igual ao atual não grava nada nem mostra o toast de sucesso.
+     */
     public function renameItem(): void
     {
-        $this->validate(['renamingName' => 'required|string|max:255']);
+        $this->authorizeItem($this->renamingOwnerType, 'rename');
 
-        match ($this->renamingOwnerType) {
+        $this->renamingName = trim($this->renamingName);
+        $this->validate(['renamingName' => 'required|string|max:255'], attributes: ['renamingName' => 'nome']);
+
+        $renamed = match ($this->renamingOwnerType) {
             'media' => $this->renameMedia(),
             'photo' => $this->renamePhoto(),
             'document' => $this->renameDocument(),
             'article' => $this->renameArticle(),
-            default => null,
         };
 
-        $this->dispatch('media-item-renamed', ownerType: $this->renamingOwnerType, ownerId: $this->renamingMediaId, name: $this->renamingName);
+        if ($renamed) {
+            $this->dispatch('media-item-renamed', ownerType: $this->renamingOwnerType, ownerId: $this->renamingMediaId, name: $this->renamingName);
+        }
 
         $this->renamingMediaId = null;
         $this->renamingOwnerType = null;
         $this->dispatch('close-modal', 'media-rename');
-        $this->dispatch('toast', title: 'Mídia', message: 'Arquivo renomeado com sucesso.', variant: 'success');
+
+        if ($renamed) {
+            $this->dispatch('toast', title: 'Mídia', message: 'Arquivo renomeado com sucesso.', variant: 'success');
+        } else {
+            $this->dispatch('toast', title: 'Mídia', message: 'O nome informado é igual ao atual, nada foi alterado.', variant: 'warning');
+        }
     }
 
-    private function renameMedia(): void
+    /**
+     * O nome de um arquivo solto é o nome do próprio arquivo: não pode ter
+     * caracteres que o sistema de arquivos recusa nem sequência de caminho
+     * ("..") e mantém a extensão que já tem (trocar ".pdf" por ".exe" na
+     * etiqueta enganaria quem baixa o arquivo).
+     */
+    private function renameMedia(): bool
     {
-        abort_unless(auth()->user()->can('media.update'), 403);
-        Media::findOrFail($this->renamingMediaId)->update(['name' => $this->renamingName]);
+        $media = Media::findOrFail($this->renamingMediaId);
+        $currentExtension = strtolower(pathinfo($media->name, PATHINFO_EXTENSION));
+
+        $this->validate(['renamingName' => [function (string $attribute, mixed $value, Closure $fail) use ($currentExtension): void {
+            if (preg_match('~[\\\\/:*?"<>|\x00-\x1F\x7F]|\.\.~', $value) === 1) {
+                $fail('O nome do arquivo não pode ter os caracteres \ / : * ? " < > | nem "..".');
+            } elseif (pathinfo($value, PATHINFO_FILENAME) === '') {
+                $fail('Informe um nome para o arquivo antes da extensão.');
+            } elseif (strtolower(pathinfo($value, PATHINFO_EXTENSION)) !== $currentExtension) {
+                $fail($currentExtension === '' ? 'O nome do arquivo não pode ter extensão.' : "Mantenha a extensão .{$currentExtension} no nome do arquivo.");
+            }
+        }]]);
+
+        $media->update(['name' => $this->renamingName]);
+
+        return $media->wasChanged('name');
     }
 
-    private function renamePhoto(): void
+    private function renamePhoto(): bool
     {
-        abort_unless(auth()->user()->can('photos.update'), 403);
-        Photo::findOrFail($this->renamingMediaId)->update(['caption' => $this->renamingName]);
+        $photo = Photo::findOrFail($this->renamingMediaId);
+
+        if ($this->photoName($photo) === $this->renamingName) {
+            return false;
+        }
+
+        $photo->update(['caption' => $this->renamingName]);
+
+        return true;
     }
 
-    private function renameArticle(): void
+    private function renameArticle(): bool
     {
-        abort_unless(auth()->user()->can('articles.update'), 403);
-        Article::findOrFail($this->renamingMediaId)->update(['title' => $this->renamingName]);
+        $article = Article::findOrFail($this->renamingMediaId);
+        $article->update(['title' => $this->renamingName]);
+
+        return $article->wasChanged('title');
     }
 
-    private function renameDocument(): void
+    private function renameDocument(): bool
     {
-        abort_unless(auth()->user()->can('documents.update'), 403);
-        Document::findOrFail($this->renamingMediaId)->update(['title' => $this->renamingName]);
+        $document = Document::findOrFail($this->renamingMediaId);
+        $document->update(['title' => $this->renamingName]);
+
+        return $document->wasChanged('title');
     }
 
+    /**
+     * Nome que a foto mostra na lista: a legenda e, sem legenda, o título do
+     * álbum — por isso "renomear" para esse nome também não muda nada.
+     */
+    private function photoName(Photo $photo): string
+    {
+        return $photo->caption ?: $photo->album?->title ?? 'Foto';
+    }
+
+    /**
+     * Permissão do usuário para renomear/excluir um item deste tipo de dono
+     * (ver PERMISSIONS): tipo desconhecido ou sem aquela ação nunca é permitido.
+     */
+    private function canActOn(?string $ownerType, string $action): bool
+    {
+        $permission = self::PERMISSIONS[(string) $ownerType][$action] ?? null;
+
+        return $permission !== null && auth()->user()->can($permission);
+    }
+
+    private function authorizeItem(?string $ownerType, string $action): void
+    {
+        abort_unless($this->canActOn($ownerType, $action), 403);
+    }
+
+    /**
+     * A capa do álbum é um caminho de foto: se a foto excluída era a capa, a
+     * capa passa para outra foto do álbum ANTES de o arquivo ser apagado, senão
+     * a própria capa contaria como referência e o arquivo ficaria no disco.
+     */
     public function deletePhoto(int $photoId): void
     {
-        abort_unless(auth()->user()->can('photos.delete'), 403);
+        $this->authorizeItem('photo', 'delete');
 
         $photo = Photo::findOrFail($photoId);
         $album = $photo->album;
         $wasCover = $album && $album->cover_image_path === $photo->image_path;
 
-        Storage::disk('public')->delete($photo->image_path);
         $photo->delete();
 
         if ($wasCover) {
             $album->update(['cover_image_path' => $album->photos()->first()?->image_path]);
         }
 
+        StoredFiles::deleteIfUnreferenced($photo->image_path);
+
         $this->maybeDispatchDeleteToast('Foto excluída com sucesso.');
     }
 
     public function deleteDocument(int $documentId): void
     {
-        abort_unless(auth()->user()->can('documents.delete'), 403);
+        $this->authorizeItem('document', 'delete');
 
         $document = Document::findOrFail($documentId);
-        Storage::disk('public')->delete($document->file_path);
         $document->delete();
         ActivityLogger::deleted($document);
+        StoredFiles::deleteIfUnreferenced($document->file_path);
 
         $this->maybeDispatchDeleteToast('Documento excluído com sucesso.');
     }
@@ -307,13 +442,14 @@ class MediaLibraryIndex extends Component
      */
     public function deleteEventFile(int $eventId, int $fieldIndex): void
     {
-        abort_unless(auth()->user()->can('events.update'), 403);
+        $this->authorizeItem('event', 'delete');
 
         $event = Event::findOrFail($eventId);
         $column = $fieldIndex === 0 ? 'cover_image' : 'file_path';
+        $path = $event->{$column};
 
-        Storage::disk('public')->delete($event->{$column});
         $event->update([$column => null]);
+        StoredFiles::deleteIfUnreferenced($path);
 
         $this->maybeDispatchDeleteToast('Arquivo excluído com sucesso.');
     }
@@ -323,28 +459,33 @@ class MediaLibraryIndex extends Component
      */
     public function deleteArticleFile(int $articleId): void
     {
-        abort_unless(auth()->user()->can('articles.update'), 403);
+        $this->authorizeItem('article', 'delete');
 
         $article = Article::findOrFail($articleId);
-        Storage::disk('public')->delete($article->featured_image);
+        $path = $article->featured_image;
+
         $article->update(['featured_image' => null]);
+        StoredFiles::deleteIfUnreferenced($path);
 
         $this->maybeDispatchDeleteToast('Imagem excluída com sucesso.');
     }
 
     /**
-     * Remove só a imagem de um banner de aniversariantes, sem excluir o
-     * banner em si (o mês continua existindo pra receber uma nova imagem).
+     * A imagem é obrigatória num banner de aniversariantes (`image_path` não
+     * aceita nulo), então excluir o arquivo exclui o banner inteiro — o mês
+     * fica livre para receber um novo. Por apagar o registro, pede a
+     * permissão de excluir banners, não a de atualizar.
      */
-    public function deleteBirthdayBannerFile(int $bannerId): void
+    public function deleteBirthdayBanner(int $bannerId): void
     {
-        abort_unless(auth()->user()->can('birthday-banners.update'), 403);
+        $this->authorizeItem('birthday-banner', 'delete');
 
         $banner = BirthdayBanner::findOrFail($bannerId);
-        Storage::disk('public')->delete($banner->image_path);
-        $banner->update(['image_path' => null]);
+        $banner->delete();
+        ActivityLogger::deleted($banner);
+        StoredFiles::deleteIfUnreferenced($banner->image_path);
 
-        $this->maybeDispatchDeleteToast('Imagem excluída com sucesso.');
+        $this->maybeDispatchDeleteToast('Banner excluído com sucesso.');
     }
 
     private function maybeDispatchDeleteToast(string $message): void
@@ -368,19 +509,19 @@ class MediaLibraryIndex extends Component
             'document' => $this->deleteDocument($ownerId),
             'event' => $this->deleteEventFile($ownerId, $fieldIndex ?? 0),
             'article' => $this->deleteArticleFile($ownerId),
-            'birthday-banner' => $this->deleteBirthdayBannerFile($ownerId),
+            'birthday-banner' => $this->deleteBirthdayBanner($ownerId),
             default => null,
         };
     }
 
     /**
      * Varre todos os módulos com arquivo real (documentos, fotos, mídia
-     * solta, eventos, artigos, banners, conselho) + confere cada caminho
-     * no disco — isso é relativamente caro (table scan + I/O por item), daí
-     * o #[Computed]: sem ele, render() e searchedItems() repetiam a mesma
+     * solta, eventos, artigos e banners) + confere cada caminho no disco —
+     * isso é relativamente caro (table scan + I/O por item), daí o
+     * #[Computed]: sem ele, render() e searchedItems() repetiam a mesma
      * varredura duas vezes a cada atualização.
      *
-     * @return Collection<int, array{name: string, url: string, path: string, size: int, source: string, type: string, date: Carbon, mediaId: ?int, ownerType: ?string, ownerId: ?int, fieldIndex: ?int, canRename: bool, canDelete: bool}>
+     * @return Collection<int, array{name: string, url: string, path: string, size: int, source: string, type: string, date: Carbon, ownerType: ?string, ownerId: ?int, fieldIndex: ?int, canRename: bool, canDelete: bool, icon: string, gradient: string}>
      */
     #[Computed]
     public function allMedia(): Collection
@@ -392,11 +533,11 @@ class MediaLibraryIndex extends Component
         }
 
         foreach (Photo::with('album')->get() as $photo) {
-            $items->push($this->item($photo->caption ?: $photo->album?->title ?? 'Foto', $photo->image_path, 'Galeria', $photo->created_at, ownerType: 'photo', ownerId: $photo->id));
+            $items->push($this->item($this->photoName($photo), $photo->image_path, 'Galeria', $photo->created_at, ownerType: 'photo', ownerId: $photo->id));
         }
 
         foreach (Media::all() as $media) {
-            $items->push($this->item($media->name, $media->path, $media->source ?? 'Outros', $media->created_at, mediaId: $media->id, ownerType: 'media', ownerId: $media->id));
+            $items->push($this->item($media->name, $media->path, $media->source ?? 'Outros', $media->created_at, ownerType: 'media', ownerId: $media->id));
         }
 
         foreach (Event::all() as $event) {
@@ -431,9 +572,17 @@ class MediaLibraryIndex extends Component
         return $items->filter(fn (?array $item) => $item !== null)->sortByDesc('date')->values();
     }
 
-    private function item(string $name, string $path, string $source, $date, ?int $mediaId = null, ?string $ownerType = null, ?int $ownerId = null, ?int $fieldIndex = null): ?array
+    /**
+     * Monta o item da lista, ou devolve null quando não há arquivo a mostrar:
+     * caminho vazio (documento só com link) ou arquivo que não existe mais no
+     * disco. As flags canRename/canDelete já consideram a permissão do
+     * usuário no módulo dono do arquivo.
+     *
+     * @return array{name: string, url: string, path: string, size: int, source: string, type: string, date: Carbon, ownerType: ?string, ownerId: ?int, fieldIndex: ?int, canRename: bool, canDelete: bool, icon: string, gradient: string}|null
+     */
+    private function item(string $name, ?string $path, string $source, Carbon $date, ?string $ownerType = null, ?int $ownerId = null, ?int $fieldIndex = null): ?array
     {
-        if (! Storage::disk('public')->exists($path)) {
+        if ($path === null || ! Storage::disk('public')->fileExists($path)) {
             return null;
         }
 
@@ -448,14 +597,12 @@ class MediaLibraryIndex extends Component
             'size' => Storage::disk('public')->size($path),
             'source' => $source,
             'type' => $isImage ? 'image' : 'document',
-            'extension' => $extension,
             'date' => $date,
-            'mediaId' => $mediaId,
             'ownerType' => $ownerType,
             'ownerId' => $ownerId,
             'fieldIndex' => $fieldIndex,
-            'canRename' => in_array($ownerType, ['media', 'photo', 'document', 'article'], true),
-            'canDelete' => in_array($ownerType, ['media', 'photo', 'document', 'event', 'article', 'birthday-banner'], true),
+            'canRename' => $this->canActOn($ownerType, 'rename'),
+            'canDelete' => $this->canActOn($ownerType, 'delete'),
             'icon' => $style['icon'],
             'gradient' => $style['gradient'],
         ];
@@ -524,6 +671,37 @@ class MediaLibraryIndex extends Component
         return "deleteItem('{$item['ownerType']}', {$item['ownerId']}, {$fieldIndex})";
     }
 
+    /**
+     * Texto do diálogo de confirmação de excluir um item. O arquivo de um
+     * banner é o próprio banner, então o aviso diz que o registro também sai.
+     *
+     * @param  array{ownerType: ?string, name: string}  $item
+     */
+    public static function deleteConfirmation(array $item): string
+    {
+        return match ($item['ownerType']) {
+            'birthday-banner' => "Excluir esta imagem exclui o banner de {$item['name']} por completo, e o mês ficará sem banner. Confirma?",
+            default => 'Confirma a exclusão deste arquivo?',
+        };
+    }
+
+    /**
+     * Texto do diálogo de exclusão em massa, com o aviso dos banners quando
+     * há algum na seleção (as chaves de seleção vêm de selectionKey()).
+     *
+     * @param  array<int, string>  $selected
+     */
+    public static function bulkDeleteConfirmation(array $selected): string
+    {
+        $message = 'Confirma a exclusão de '.count($selected).' arquivo(s) selecionado(s)?';
+
+        if (collect($selected)->contains(fn (string $key) => str_starts_with($key, 'birthday-banner:'))) {
+            $message .= ' Os banners de aniversariantes selecionados serão excluídos por completo.';
+        }
+
+        return $message;
+    }
+
     public static function formatSize(int $bytes): string
     {
         if ($bytes >= 1048576) {
@@ -540,6 +718,15 @@ class MediaLibraryIndex extends Component
 
         $media = $this->source !== '' ? $searched->where('source', $this->source) : $searched;
         $media = $media->values();
+
+        // A lista é paginada em memória (o paginateClamped só aceita consulta):
+        // sem isto, excluir o último item da última página deixaria a tela
+        // vazia numa página que deixou de existir, mesmo com itens nas anteriores.
+        $lastPage = max(1, (int) ceil($media->count() / self::PER_PAGE));
+
+        if ($this->getPage() > $lastPage) {
+            $this->setPage($lastPage);
+        }
 
         $page = $this->getPage();
         $paginatedMedia = new LengthAwarePaginator(
@@ -561,7 +748,6 @@ class MediaLibraryIndex extends Component
 
         return view('livewire.admin.media-library-index', [
             'media' => $paginatedMedia,
-            'sources' => $sources,
             'sourceStats' => $sourceStats,
             // Os dois grupos visíveis de cartão (Fotos/Documentos), cada um
             // já com suas subpastas reais sempre à mostra — nada escondido
@@ -569,10 +755,6 @@ class MediaLibraryIndex extends Component
             'photoFolders' => $this->statsFor($searched, 'image', self::FOLDER_SOURCES['Fotos']),
             'documentFolders' => $this->statsFor($searched, 'document', self::FOLDER_SOURCES['Documentos']),
             'totalCount' => $allItems->count(),
-            'imageCount' => $allItems->where('type', 'image')->count(),
-            'documentCount' => $allItems->where('type', 'document')->count(),
-            'imageSize' => $allItems->where('type', 'image')->sum('size'),
-            'documentSize' => $allItems->where('type', 'document')->sum('size'),
             'totalSize' => $allItems->sum('size'),
         ])->layout('layouts.admin', ['title' => 'Biblioteca de Mídia']);
     }

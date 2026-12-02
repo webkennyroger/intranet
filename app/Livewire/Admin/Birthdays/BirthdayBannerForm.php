@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Birthdays;
 
 use App\Models\BirthdayBanner;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -49,8 +50,8 @@ class BirthdayBannerForm extends Component
                 'max:12',
                 Rule::unique('birthday_banners', 'month')->ignore($this->banner?->id),
             ],
-            'image' => $this->banner ? 'nullable|image|max:4096' : 'required|image|max:4096',
-        ]);
+            'image' => [$this->banner ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,gif,webp', 'max:4096'],
+        ], attributes: ['image' => 'imagem']);
 
         $data = [
             'month' => (int) $this->month,
@@ -61,8 +62,12 @@ class BirthdayBannerForm extends Component
         }
 
         if ($this->banner) {
+            // O caminho antigo vem do banco (o model carregado antes do
+            // update), nunca de $existingImage, que o navegador controla.
+            $oldPath = $this->banner->image_path;
             $changes = ActivityLogger::diff($this->banner, $data);
             $this->banner->update($data);
+            StoredFiles::replace($oldPath, $this->banner->image_path);
             if ($changes !== []) {
                 ActivityLogger::updated($this->banner, $changes);
             }

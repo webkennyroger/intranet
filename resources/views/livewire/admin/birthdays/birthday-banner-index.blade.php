@@ -53,12 +53,12 @@
                 </td>
                 <td class="px-6 py-3 space-x-2 whitespace-nowrap">
                     @if ($row['banner'])
-                        <x-ui.tooltip text="Editar">
-                            <button wire:click="edit({{ $row['banner']->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'birthday-banner-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
-                                <i class="fa-solid fa-pen"></i>
-                            </button>
-                        </x-ui.tooltip>
                         @can('birthday-banners.update')
+                            <x-ui.tooltip text="Editar">
+                                <button wire:click="edit({{ $row['banner']->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'birthday-banner-form' }))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                            </x-ui.tooltip>
                             <x-ui.tooltip :text="$row['banner']->is_published ? 'Despublicar' : 'Publicar'">
                                 <button wire:click="togglePublish({{ $row['banner']->id }})" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(217, 119, 6, 0.1); color: #D97706;">
                                     <i class="fa-solid fa-{{ $row['banner']->is_published ? 'toggle-off' : 'toggle-on' }}"></i>
