@@ -18,15 +18,10 @@ use Spatie\Permission\Models\Role;
 class RoleIndex extends Component
 {
     /**
-     * Papéis que vêm com o sistema e não podem ser excluídos.
-     */
-    public const BUILT_IN_ROLES = ['Super Administrador', 'Administrador', 'Defensor'];
-
-    /**
      * Papel com a matriz travada (sempre acesso total), pra ninguém se
      * trancar fora do próprio painel editando a própria permissão por engano.
      */
-    public const LOCKED_ROLE = 'Super Administrador';
+    public const LOCKED_ROLE = PermissionManager::SUPER_ADMIN_ROLE;
 
     public ?int $selectedRoleId = null;
 
@@ -113,6 +108,8 @@ class RoleIndex extends Component
 
         $role = Role::findOrFail($roleId);
 
+        abort_if($this->isBuiltIn($role), 403);
+
         $this->editingRoleId = $role->id;
         $this->roleName = $role->name;
         $this->roleDescription = (string) $role->description;
@@ -141,6 +138,9 @@ class RoleIndex extends Component
 
         if ($this->editingRoleId) {
             $role = Role::findOrFail($this->editingRoleId);
+
+            abort_if($this->isBuiltIn($role), 403);
+
             $changes = ActivityLogger::diff($role, $data);
             $role->update($data);
             if ($changes !== []) {
@@ -164,7 +164,7 @@ class RoleIndex extends Component
 
         $role = Role::findOrFail($roleId);
 
-        if (in_array($role->name, self::BUILT_IN_ROLES, true)) {
+        if ($this->isBuiltIn($role)) {
             $this->addError('delete', 'Não é possível excluir um papel padrão do sistema.');
 
             return;
@@ -185,6 +185,16 @@ class RoleIndex extends Component
             $this->selectedRoleId = Role::orderBy('name')->value('id');
             $this->loadSelectedPermissions();
         }
+    }
+
+    /**
+     * Papéis padrão do sistema (PermissionManager::BUILT_IN_ROLES) não podem
+     * ser renomeados nem excluídos, nem por uma requisição forjada: a tela só
+     * esconde os botões, quem garante isso é o servidor.
+     */
+    private function isBuiltIn(Role $role): bool
+    {
+        return in_array($role->name, PermissionManager::BUILT_IN_ROLES, true);
     }
 
     private function loadSelectedPermissions(): void

@@ -3,6 +3,8 @@
 namespace App\Livewire\Site\Auth;
 
 use App\Enums\UserStatus;
+use App\Http\Middleware\EnsureUserIsActive;
+use App\Services\PermissionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -12,14 +14,15 @@ use Livewire\Component;
 /**
  * Formulário de login público. Valida credenciais, aplica rate limiting
  * contra tentativas repetidas, bloqueia contas inativas/bloqueadas e,
- * se tudo passar, autentica o usuário e redireciona para o dashboard.
+ * se tudo passar, autentica o usuário e o leva ao painel (quem tem acesso
+ * a ele) ou ao site.
  */
 class Login extends Component
 {
-    #[Validate('required|email')]
+    #[Validate('required|email', as: 'e-mail')]
     public string $email = '';
 
-    #[Validate('required|min:6')]
+    #[Validate('required|min:6', as: 'senha')]
     public string $password = '';
 
     public bool $remember = false;
@@ -57,10 +60,10 @@ class Login extends Component
         RateLimiter::clear($this->throttleKey());
         session()->regenerate();
 
-        // O painel admin só aceita quem tem papel de acesso; usuário recém-
-        // logado sem papel (ainda sem acesso liberado) vai pro site, em vez
-        // de cair num 403 do /dashboard.
-        $destination = $user->hasAnyRole(['Super Administrador', 'Administrador', 'Defensor']) ? 'dashboard' : 'inicio';
+        // O painel admin só aceita quem tem acesso liberado a ele; usuário
+        // recém-logado sem esse acesso vai pro site, em vez de cair num 403
+        // do /dashboard.
+        $destination = PermissionManager::canAccessAdmin($user) ? 'dashboard' : 'inicio';
 
         $this->redirect(route($destination), navigate: true);
     }
@@ -68,7 +71,7 @@ class Login extends Component
     private function statusDeniedMessage(UserStatus $status): string
     {
         return match ($status) {
-            UserStatus::Blocked => 'Sua conta foi bloqueada. Contate um administrador.',
+            UserStatus::Blocked => EnsureUserIsActive::BLOCKED_MESSAGE,
             default => 'Não é possível acessar o sistema com esta conta.',
         };
     }

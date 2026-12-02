@@ -41,7 +41,7 @@
                 <div class="flex items-start justify-between gap-2">
                     <span class="font-semibold" style="color: var(--text-primary);">{{ $role->name }}</span>
                     <div class="flex items-center gap-2 shrink-0">
-                        @if (in_array($role->name, \App\Livewire\Admin\Roles\RoleIndex::BUILT_IN_ROLES, true))
+                        @if (in_array($role->name, \App\Services\PermissionManager::BUILT_IN_ROLES, true))
                             <x-ui.badge size="xs">Padrão do sistema</x-ui.badge>
                         @else
                             <x-ui.badge variant="info" size="xs">Personalizado</x-ui.badge>
@@ -58,7 +58,7 @@
                         {{ $role->users_count }} {{ $role->users_count === 1 ? 'membro atribuído' : 'membros atribuídos' }}
                     </span>
 
-                    @unless (in_array($role->name, \App\Livewire\Admin\Roles\RoleIndex::BUILT_IN_ROLES, true))
+                    @unless (in_array($role->name, \App\Services\PermissionManager::BUILT_IN_ROLES, true))
                         <div class="flex items-center gap-2" @click.stop>
                             <x-ui.tooltip text="Editar">
                                 <button type="button" wire:click="editRole({{ $role->id }})" class="text-xs text-(--text-muted) hover:text-emerald-700">
@@ -104,7 +104,7 @@
                         @if ($this->matrixLocked())
                             Este papel sempre tem acesso total a todos os módulos.
                         @else
-                            Selecione as capacidades concedidas a este papel.
+                            Selecione as capacidades concedidas a este papel. Para entrar no painel, o papel precisa de ao menos uma permissão de Visualizar.
                         @endif
                     </p>
                 </div>

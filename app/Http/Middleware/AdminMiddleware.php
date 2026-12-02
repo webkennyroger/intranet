@@ -2,13 +2,16 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\PermissionManager;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Restringe o acesso ao painel administrativo a usuários autenticados que
- * possuam um dos papéis Super Administrador, Administrador ou Defensor.
+ * tenham acesso liberado (PermissionManager::canAccessAdmin): o Super
+ * Administrador ou quem possui ao menos uma permissão de visualização de
+ * módulo, seja de um papel padrão ou de um papel personalizado.
  */
 class AdminMiddleware
 {
@@ -18,7 +21,7 @@ class AdminMiddleware
             return redirect()->route('login');
         }
 
-        if (! $request->user()->hasAnyRole(['Super Administrador', 'Administrador', 'Defensor'])) {
+        if (! PermissionManager::canAccessAdmin($request->user())) {
             abort(403, 'Acesso ao painel administrativo negado.');
         }
 

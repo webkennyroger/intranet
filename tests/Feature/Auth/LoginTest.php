@@ -94,3 +94,18 @@ test('logout ends the session and redirects to login', function () {
 
     $this->assertGuest();
 });
+
+test('a logged-in user without admin access who opens the login page goes to the site instead of a forbidden dashboard', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('login'))
+        ->assertRedirect(route('inicio'));
+});
+
+test('a logged-in user with admin access who opens the login page goes to the dashboard', function () {
+    actingAsRole('Administrador');
+
+    $this->get(route('login'))
+        ->assertRedirect(route('dashboard'));
+});

@@ -142,6 +142,9 @@ Route::middleware('auth')->group(function () {
 // Painel administrativo — cada grupo abaixo exige login + ser admin, mais uma
 // permissão específica (via middleware "permission:") para a seção em questão.
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'admin'])->group(function () {
+    // "/admin" sozinho não é uma tela: leva ao painel.
+    Route::get('/', fn () => redirect()->route('dashboard'))->name('index');
+
     Route::middleware('permission:users.view')->group(function () {
         Route::get('/usuarios', UserIndex::class)->name('users.index');
     });

@@ -18,6 +18,13 @@ test('an Administrador cannot view the roles management page', function (string 
     $this->get(route('admin.roles.index'))->assertStatus(403);
 })->with(['Administrador', 'Defensor']);
 
+test('the permission matrix labels the articles module as Notícias, like the admin menu', function () {
+    actingAsRole('Super Administrador');
+
+    Livewire::test(RoleIndex::class)
+        ->assertSeeInOrder(['Matriz de Permissões', 'Notícias', 'Categorias']);
+});
+
 test('selecting a role loads its current permissions into the matrix', function () {
     actingAsRole('Super Administrador');
     $role = Role::where('name', 'Defensor')->first();

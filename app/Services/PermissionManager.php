@@ -2,16 +2,30 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Spatie\Permission\Models\Permission;
 
 /**
  * Centraliza o registro de módulos administráveis (um por recurso real do
  * portal) e gera as permissões "{módulo}.{ação}" de cada um, servindo de
- * fonte única para o seeder de papéis e para a Matriz de Permissões.
+ * fonte única para o seeder de papéis, para a Matriz de Permissões e para a
+ * regra de quem pode entrar na área administrativa.
  */
 class PermissionManager
 {
     public const ACTIONS = ['view', 'create', 'update', 'delete'];
+
+    /**
+     * Papel com acesso total ao portal. A matriz dele fica travada na tela de
+     * Papéis, então ele nunca perde a entrada no painel.
+     */
+    public const SUPER_ADMIN_ROLE = 'Super Administrador';
+
+    /**
+     * Papéis que vêm com o sistema (criados pelo AclSeeder): não podem ser
+     * renomeados nem excluídos. Qualquer outro papel é personalizado.
+     */
+    public const BUILT_IN_ROLES = [self::SUPER_ADMIN_ROLE, 'Administrador', 'Defensor'];
 
     /**
      * Módulos administráveis do portal, na ordem em que aparecem na Matriz
@@ -22,7 +36,7 @@ class PermissionManager
     public static function modules(): array
     {
         return [
-            'articles' => ['label' => 'Mural', 'icon' => 'newspaper'],
+            'articles' => ['label' => 'Notícias', 'icon' => 'newspaper'],
             'categories' => ['label' => 'Categorias', 'icon' => 'folder'],
             'media' => ['label' => 'Biblioteca de Mídia', 'icon' => 'photo-film'],
             'photos' => ['label' => 'Fotos', 'icon' => 'images'],
@@ -57,6 +71,30 @@ class PermissionManager
         }
 
         return $permissions;
+    }
+
+    /**
+     * Quem pode entrar na área administrativa: o Super Administrador (sempre)
+     * ou qualquer usuário, de papel padrão ou personalizado, que tenha ao
+     * menos uma permissão "{módulo}.view" de algum módulo administrável. Cada
+     * seção continua protegida pela própria permissão (middleware
+     * "permission:"); esta regra só abre a porta do painel.
+     */
+    public static function canAccessAdmin(User $user): bool
+    {
+        return $user->hasRole(self::SUPER_ADMIN_ROLE)
+            || $user->hasAnyPermission(self::viewPermissions());
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function viewPermissions(): array
+    {
+        return array_map(
+            fn (string $module): string => "{$module}.view",
+            array_keys(self::modules()),
+        );
     }
 
     public function ensureAll(): void

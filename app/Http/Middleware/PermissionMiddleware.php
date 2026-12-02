@@ -15,7 +15,10 @@ class PermissionMiddleware
         }
 
         foreach ($permissions as $permission) {
-            if (! $request->user()->hasPermissionTo($permission)) {
+            // can() devolve false (403) quando a permissão ainda não existe no
+            // banco — um módulo novo sem o AclSeeder rodado —, enquanto
+            // hasPermissionTo() lançaria PermissionDoesNotExist (erro 500).
+            if (! $request->user()->can($permission)) {
                 abort(403, 'Permissão negada.');
             }
         }

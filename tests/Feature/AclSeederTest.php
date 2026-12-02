@@ -12,6 +12,13 @@ test('AclSeeder creates exactly the three intranet roles', function () {
         ->toBe(['Administrador', 'Defensor', 'Super Administrador']);
 });
 
+test('the built-in roles listed by PermissionManager are exactly the ones the seeder creates', function () {
+    $this->seed(AclSeeder::class);
+
+    expect(Role::pluck('name')->sort()->values()->all())
+        ->toBe(collect(PermissionManager::BUILT_IN_ROLES)->sort()->values()->all());
+});
+
 test('Super Administrador role has every permission in the inventory', function () {
     $this->seed(AclSeeder::class);
 
