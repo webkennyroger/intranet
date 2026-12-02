@@ -3,10 +3,13 @@
 namespace App\Livewire\Admin\Users;
 
 use App\Enums\UserStatus;
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\PermissionManager;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -15,12 +18,19 @@ use Spatie\Permission\Models\Role;
 /**
  * Tela admin "Usuários": lista os usuários cadastrados, com busca, troca
  * de papel (role), bloqueio/desbloqueio, exclusão e restauração de
- * usuários excluídos.
+ * usuários excluídos. Contas de Super Administrador só podem ser alteradas
+ * por outro Super Administrador (ver User::canBeManagedBy()).
  */
 class UserIndex extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
+    /**
+     * Travada: só os métodos do componente a alteram, senão o navegador
+     * poderia apontar o formulário para qualquer usuário sem passar pelas
+     * checagens de permissão de edit().
+     */
+    #[Locked]
     public ?int $editingUserId = null;
 
     public string $search = '';
@@ -54,6 +64,9 @@ class UserIndex extends Component
 
     public function edit(int $userId): void
     {
+        abort_unless(auth()->user()->can('users.update'), 403);
+        abort_unless(User::findOrFail($userId)->canBeManagedBy(auth()->user()), 403);
+
         $this->editingUserId = $userId;
     }
 
@@ -67,8 +80,15 @@ class UserIndex extends Component
         abort_unless(auth()->user()->can('users.update'), 403);
 
         $user = User::findOrFail($userId);
+
+        abort_unless($user->canBeManagedBy(auth()->user()), 403);
+
         $currentRole = $user->getRoleNames()->first();
         $newRole = $this->roleChoice[$userId] ?? null;
+
+        // roleChoice vem do navegador: o select só oferece o papel de Super
+        // Administrador a quem já o tem, mas o servidor confere de novo.
+        abort_if($newRole === PermissionManager::SUPER_ADMIN_ROLE && ! auth()->user()->isSuperAdmin(), 403);
 
         if (! Role::where('name', $newRole)->exists() || $newRole === $currentRole) {
             return;
@@ -77,7 +97,7 @@ class UserIndex extends Component
         // Mantém sempre pelo menos um Super Administrador no sistema: sem
         // essa trava, o próprio painel ficaria sem ninguém com permissão
         // para gerenciar usuários e papéis.
-        if ($user->isSuperAdmin() && $newRole !== 'Super Administrador' && User::superAdministratorCount() <= 1) {
+        if ($user->isSuperAdmin() && $newRole !== PermissionManager::SUPER_ADMIN_ROLE && User::superAdministratorCount() <= 1) {
             $this->addError('role', 'Não é possível remover o papel do único Super Administrador.');
             $this->roleChoice[$userId] = $currentRole;
 
@@ -91,9 +111,11 @@ class UserIndex extends Component
 
     public function delete(int $userId): void
     {
+        abort_unless(auth()->user()->can('users.delete'), 403);
+
         $user = User::findOrFail($userId);
 
-        abort_unless(auth()->user()->can('users.delete'), 403);
+        abort_unless($user->canBeManagedBy(auth()->user()), 403);
 
         if ($user->id === auth()->id()) {
             $this->addError('delete', 'Você não pode excluir a própria conta.');
@@ -128,6 +150,8 @@ class UserIndex extends Component
 
         $user = User::onlyTrashed()->findOrFail($userId);
 
+        abort_unless($user->canBeManagedBy(auth()->user()), 403);
+
         if (User::where('email', $user->email)->orWhere('username', $user->username)->exists()) {
             $this->addError('restore', "Não é possível restaurar {$user->name}: o e-mail ou o nome de usuário já pertence a outro usuário ativo.");
 
@@ -141,9 +165,11 @@ class UserIndex extends Component
 
     public function toggleBlock(int $userId): void
     {
+        abort_unless(auth()->user()->can('users.update'), 403);
+
         $user = User::findOrFail($userId);
 
-        abort_unless(auth()->user()->can('users.update'), 403);
+        abort_unless($user->canBeManagedBy(auth()->user()), 403);
 
         if ($user->id === auth()->id()) {
             $this->addError('toggleBlock', 'Você não pode bloquear a própria conta.');
@@ -190,10 +216,11 @@ class UserIndex extends Component
     }
 
     /**
-     * Bloqueia os usuários selecionados que ainda estão ativos — pula a
-     * própria conta e o último Super Administrador ativo (mesmas regras do
-     * bloqueio individual, ver toggleBlock()), em vez de travar a ação
-     * inteira por causa de um item inválido na seleção.
+     * Bloqueia os usuários selecionados que ainda estão ativos — pula as
+     * contas protegidas (ver isProtectedFromBulkActions()) em vez de travar a
+     * ação inteira por causa de um item inválido na seleção. "Selecionar
+     * todos" também marca as linhas sem checkbox, então a seleção pode trazer
+     * contas que quem age não pode alterar.
      */
     public function bulkBlock(): void
     {
@@ -202,12 +229,12 @@ class UserIndex extends Component
         $blocked = 0;
         $skipped = 0;
 
-        foreach (User::whereIn('id', $this->selected)->get() as $user) {
+        foreach (User::with('roles')->whereIn('id', $this->selected)->get() as $user) {
             if (! $user->isActive()) {
                 continue;
             }
 
-            if ($user->id === auth()->id() || ($user->isSuperAdmin() && User::superAdministratorCount() <= 1)) {
+            if ($this->isProtectedFromBulkActions($user)) {
                 $skipped++;
 
                 continue;
@@ -220,15 +247,23 @@ class UserIndex extends Component
         }
 
         $this->selected = [];
-        $message = "{$blocked} usuário(s) bloqueado(s).".($skipped > 0 ? " {$skipped} ignorado(s) (própria conta ou único Super Administrador)." : '');
+        $message = "{$blocked} usuário(s) bloqueado(s).".($skipped > 0 ? " {$skipped} ignorado(s) (própria conta ou Super Administrador protegido)." : '');
         $this->dispatch('toast', title: 'Usuários', message: $message, variant: 'warning');
     }
 
+    /**
+     * Desbloqueia os usuários bloqueados da seleção, menos as contas de Super
+     * Administrador quando quem age não é um (mesma regra de toggleBlock()).
+     */
     public function bulkUnblock(): void
     {
         abort_unless(auth()->user()->can('users.update'), 403);
 
-        $users = User::whereIn('id', $this->selected)->where('status', UserStatus::Blocked)->get();
+        $users = User::with('roles')
+            ->whereIn('id', $this->selected)
+            ->where('status', UserStatus::Blocked)
+            ->get()
+            ->filter(fn (User $user): bool => $user->canBeManagedBy(auth()->user()));
 
         foreach ($users as $user) {
             $user->update(['status' => UserStatus::Active]);
@@ -241,8 +276,8 @@ class UserIndex extends Component
     }
 
     /**
-     * Exclui os usuários selecionados, pulando a própria conta e o último
-     * Super Administrador restante (mesmas regras do delete() individual)
+     * Exclui os usuários selecionados, pulando as contas protegidas (ver
+     * isProtectedFromBulkActions(), as mesmas regras do delete() individual)
      * em vez de cancelar a ação inteira.
      */
     public function bulkDelete(): void
@@ -252,8 +287,8 @@ class UserIndex extends Component
         $deleted = 0;
         $skipped = 0;
 
-        foreach (User::whereIn('id', $this->selected)->get() as $user) {
-            if ($user->id === auth()->id() || ($user->isSuperAdmin() && User::superAdministratorCount() <= 1)) {
+        foreach (User::with('roles')->whereIn('id', $this->selected)->get() as $user) {
+            if ($this->isProtectedFromBulkActions($user)) {
                 $skipped++;
 
                 continue;
@@ -266,7 +301,7 @@ class UserIndex extends Component
         }
 
         $this->selected = [];
-        $message = "{$deleted} usuário(s) excluído(s).".($skipped > 0 ? " {$skipped} ignorado(s) (própria conta ou único Super Administrador)." : '');
+        $message = "{$deleted} usuário(s) excluído(s).".($skipped > 0 ? " {$skipped} ignorado(s) (própria conta ou Super Administrador protegido)." : '');
         $this->dispatch('toast', title: 'Usuários', message: $message, variant: 'danger');
     }
 
@@ -278,13 +313,14 @@ class UserIndex extends Component
     #[Computed]
     public function users()
     {
-        $users = User::with('roles')
+        $usersQuery = User::with('roles')
             ->when($this->showTrashed, fn ($query) => $query->onlyTrashed())
             ->when($this->search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('name', 'like', "%{$this->search}%")
                 ->orWhere('email', 'like', "%{$this->search}%")))
-            ->orderBy('name')
-            ->paginate(10);
+            ->orderBy('name');
+
+        $users = $this->paginateClamped($usersQuery);
 
         foreach ($users as $user) {
             $this->roleChoice[$user->id] ??= $user->getRoleNames()->first();
@@ -302,7 +338,7 @@ class UserIndex extends Component
     #[Computed]
     public function roles()
     {
-        return Role::orderBy('name')->get();
+        return auth()->user()->assignableRoles();
     }
 
     public function render()
@@ -310,6 +346,18 @@ class UserIndex extends Component
         return view('livewire.admin.users.user-index', [
             'editingUser' => $this->editingUserId ? User::find($this->editingUserId) : null,
         ])->layout('layouts.admin', ['title' => 'Usuários']);
+    }
+
+    /**
+     * Contas que as ações em massa pulam: a própria conta, uma conta de Super
+     * Administrador quando quem age não é um e o único Super Administrador
+     * restante (mesmas regras de toggleBlock() e delete()).
+     */
+    private function isProtectedFromBulkActions(User $user): bool
+    {
+        return $user->id === auth()->id()
+            || ! $user->canBeManagedBy(auth()->user())
+            || ($user->isSuperAdmin() && User::superAdministratorCount() <= 1);
     }
 
     /**

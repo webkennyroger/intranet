@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use App\Enums\UserStatus;
+use App\Services\PermissionManager;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -44,12 +47,37 @@ class User extends Authenticatable
 
     public function isSuperAdmin(): bool
     {
-        return $this->hasRole('Super Administrador');
+        return $this->hasRole(PermissionManager::SUPER_ADMIN_ROLE);
     }
 
     public static function superAdministratorCount(): int
     {
-        return static::role('Super Administrador')->count();
+        return static::role(PermissionManager::SUPER_ADMIN_ROLE)->count();
+    }
+
+    /**
+     * Só um Super Administrador mexe numa conta de Super Administrador
+     * (editar, trocar o papel, bloquear, excluir ou restaurar). Sem essa
+     * trava, quem tem a permissão "users.update" poderia redefinir a senha
+     * de um Super Administrador e assumir o portal. Para as demais contas
+     * basta a permissão do módulo, checada à parte.
+     */
+    public function canBeManagedBy(User $actor): bool
+    {
+        return $actor->isSuperAdmin() || ! $this->isSuperAdmin();
+    }
+
+    /**
+     * Papéis que este usuário pode atribuir a outros: o de Super
+     * Administrador só é concedido por quem já o tem.
+     *
+     * @return Collection<int, Role>
+     */
+    public function assignableRoles(): Collection
+    {
+        return Role::orderBy('name')
+            ->when(! $this->isSuperAdmin(), fn ($query) => $query->where('name', '!=', PermissionManager::SUPER_ADMIN_ROLE))
+            ->get();
     }
 
     public function getAvatarInitials(): string

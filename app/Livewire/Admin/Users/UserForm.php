@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Users;
 
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\PermissionManager;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Validate;
@@ -51,7 +52,15 @@ class UserForm extends Component
 
     public function save(): void
     {
-        abort_unless(auth()->user()->can($this->user ? 'users.update' : 'users.create'), 403);
+        $actor = auth()->user();
+
+        abort_unless($actor->can($this->user ? 'users.update' : 'users.create'), 403);
+
+        // Só um Super Administrador mexe numa conta de Super Administrador e
+        // concede esse papel: o select já esconde a opção, mas o servidor não
+        // pode confiar no que o navegador envia.
+        abort_unless($this->user === null || $this->user->canBeManagedBy($actor), 403);
+        abort_if($this->role === PermissionManager::SUPER_ADMIN_ROLE && ! $actor->isSuperAdmin(), 403);
 
         $rules = [
             'name' => 'required|string|max:255',
@@ -76,7 +85,7 @@ class UserForm extends Component
         if (
             $this->user
             && $this->user->isSuperAdmin()
-            && $this->role !== 'Super Administrador'
+            && $this->role !== PermissionManager::SUPER_ADMIN_ROLE
             && User::superAdministratorCount() <= 1
         ) {
             $this->addError('role', 'Não é possível remover o papel do único Super Administrador.');
@@ -128,7 +137,7 @@ class UserForm extends Component
     public function render()
     {
         return view('livewire.admin.users.user-form', [
-            'roles' => Role::orderBy('name')->get(),
+            'roles' => auth()->user()->assignableRoles(),
         ]);
     }
 }

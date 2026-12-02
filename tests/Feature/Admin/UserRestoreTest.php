@@ -117,3 +117,24 @@ test('hides the restore action from a user without users.update', function () {
 
     Livewire::test(UserIndex::class)->set('showTrashed', true)->assertDontSee('Restaurar');
 });
+
+test('goes back to the last page of the deleted users after restoring the only one on it', function () {
+    actingAsRole('Super Administrador');
+    $deleted = collect(range(1, 11))->map(function (int $number): User {
+        $user = User::factory()->create(['name' => sprintf('Excluida %02d', $number)]);
+        $user->delete();
+
+        return $user;
+    });
+
+    Livewire::test(UserIndex::class)
+        ->set('showTrashed', true)
+        ->set('search', 'Excluida')
+        ->call('gotoPage', 2)
+        ->assertSet('paginators.page', 2)
+        ->assertSee('Excluida 11')
+        ->call('restore', $deleted->last()->id)
+        ->assertSet('paginators.page', 1)
+        ->assertSee('Excluida 10')
+        ->assertDontSee('Excluida 11');
+});

@@ -4,7 +4,9 @@
     cadastrar um novo usuário, trocar o papel/perfil de cada operador,
     revogar ou conceder acesso (bloquear/desbloquear), excluir usuários e
     restaurar os já excluídos ("Mostrar excluídos" troca a lista pela dos
-    excluídos).
+    excluídos). Cada ação só aparece para quem tem a permissão do módulo
+    "users" correspondente, e as contas de Super Administrador só têm ações
+    para outro Super Administrador (as mesmas regras que o servidor aplica).
 --}}
 <div class="space-y-4">
     <!-- Cabeçalho da Página -->
@@ -78,9 +80,11 @@
         <x-ui.data-table selectable>
             <x-slot:header>
                 <th class="px-4 py-3 w-8">
-                    @unless ($this->showTrashed)
-                        <x-ui.table-checkbox header wire:click="toggleSelectAllOnPage" :checked="$this->allSelectedOnPage" />
-                    @endunless
+                    @canany(['users.update', 'users.delete'])
+                        @unless ($this->showTrashed)
+                            <x-ui.table-checkbox header wire:click="toggleSelectAllOnPage" :checked="$this->allSelectedOnPage" />
+                        @endunless
+                    @endcanany
                 </th>
                 <th class="px-6 py-3"><i class="fa-solid fa-user mr-1 opacity-60"></i> Pessoa</th>
                 <th class="px-4 py-3"><i class="fa-solid fa-building mr-1 opacity-60"></i> Origem</th>
@@ -90,16 +94,23 @@
             </x-slot:header>
 
             @forelse ($this->users as $user)
+            {{-- Só um Super Administrador mexe numa conta de Super Administrador
+                 (User::canBeManagedBy()): para as outras pessoas essa linha fica
+                 sem ação nenhuma, igual ao que o servidor aceita. --}}
+            @php
+                $manageable = $user->canBeManagedBy(auth()->user());
+                $canEdit = $manageable && ! $user->trashed() && auth()->user()->can('users.update');
+            @endphp
             <tr wire:key="user-{{ $user->id }}">
                 <td class="px-4 py-3">
-                    @if ($user->id !== auth()->id() && ! $user->trashed())
-                        <x-ui.table-checkbox wire:model.live="selected" value="{{ $user->id }}" />
-                    @endif
+                    @canany(['users.update', 'users.delete'])
+                        @if ($manageable && $user->id !== auth()->id() && ! $user->trashed())
+                            <x-ui.table-checkbox wire:model.live="selected" value="{{ $user->id }}" />
+                        @endif
+                    @endcanany
                 </td>
                 <td class="px-6 py-3">
-                    @if ($user->trashed())
-                        <p class="font-semibold" style="color: var(--text-primary);">{{ $user->name }}</p>
-                    @else
+                    @if ($canEdit)
                         <button wire:click="edit({{ $user->id }})"
                             x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'user-form' }))"
                             class="text-left font-semibold hover:underline" style="color: var(--text-primary);">
@@ -108,6 +119,13 @@
                                 <span class="font-normal text-xs" style="color: var(--text-muted);">(você)</span>
                             @endif
                         </button>
+                    @else
+                        <p class="font-semibold" style="color: var(--text-primary);">
+                            {{ $user->name }}
+                            @if ($user->id === auth()->id())
+                                <span class="font-normal text-xs" style="color: var(--text-muted);">(você)</span>
+                            @endif
+                        </p>
                     @endif
                     <p class="text-xs" style="color: var(--text-muted);">{{ $user->email }}</p>
                     @if ($user->trashed())
@@ -126,9 +144,7 @@
                     @endif
                 </td>
                 <td class="px-4 py-3">
-                    @if ($user->trashed())
-                        <span class="text-sm" style="color: var(--text-secondary);">{{ $user->getRoleNames()->first() ?? '—' }}</span>
-                    @else
+                    @if ($canEdit)
                         <select wire:model="roleChoice.{{ $user->id }}" wire:change="changeRole({{ $user->id }})"
                             class="rounded-lg px-3 py-1.5 text-sm"
                             style="background-color: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-primary);">
@@ -136,36 +152,44 @@
                                 <option value="{{ $r->name }}">{{ $r->name }}</option>
                             @endforeach
                         </select>
+                    @else
+                        <span class="text-sm" style="color: var(--text-secondary);">{{ $user->getRoleNames()->first() ?? '—' }}</span>
                     @endif
                 </td>
                 <td class="px-4 py-3 space-x-2 whitespace-nowrap">
-                    @if ($user->trashed())
-                        @can('users.update')
-                            <x-ui.tooltip text="Restaurar">
-                                <button @click="confirmAction(@js('Restaurar o usuário '.$user->name.'?'), () => $wire.restore({{ $user->id }}))"
-                                    class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(0, 153, 102, 0.1); color: #009966;">
-                                    <i class="fa-solid fa-rotate-left"></i>
-                                </button>
-                            </x-ui.tooltip>
-                        @endcan
-                    @elseif ($user->id !== auth()->id())
-                        <x-ui.tooltip :text="$user->isActive() ? 'Revogar acesso' : 'Conceder acesso'">
-                            <button
-                                @if ($user->isActive())
-                                    @click="confirmAction(@js('Revogar o acesso de '.$user->name.'?'), () => $wire.toggleBlock({{ $user->id }}))"
-                                @else
-                                    wire:click="toggleBlock({{ $user->id }})"
-                                @endif
-                                class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(217, 119, 6, 0.1); color: #D97706;">
-                                <i class="fa-solid fa-{{ $user->isActive() ? 'ban' : 'circle-check' }}"></i>
-                            </button>
-                        </x-ui.tooltip>
-                        <x-ui.tooltip text="Excluir">
-                            <button @click="confirmAction('Confirma a exclusão deste usuário?', () => $wire.delete({{ $user->id }}))"
-                                class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(220, 38, 38, 0.1); color: #DC2626;">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </x-ui.tooltip>
+                    @if ($manageable)
+                        @if ($user->trashed())
+                            @can('users.update')
+                                <x-ui.tooltip text="Restaurar">
+                                    <button @click="confirmAction(@js('Restaurar o usuário '.$user->name.'?'), () => $wire.restore({{ $user->id }}))"
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(0, 153, 102, 0.1); color: #009966;">
+                                        <i class="fa-solid fa-rotate-left"></i>
+                                    </button>
+                                </x-ui.tooltip>
+                            @endcan
+                        @elseif ($user->id !== auth()->id())
+                            @can('users.update')
+                                <x-ui.tooltip :text="$user->isActive() ? 'Revogar acesso' : 'Conceder acesso'">
+                                    <button
+                                        @if ($user->isActive())
+                                            @click="confirmAction(@js('Revogar o acesso de '.$user->name.'?'), () => $wire.toggleBlock({{ $user->id }}))"
+                                        @else
+                                            wire:click="toggleBlock({{ $user->id }})"
+                                        @endif
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(217, 119, 6, 0.1); color: #D97706;">
+                                        <i class="fa-solid fa-{{ $user->isActive() ? 'ban' : 'circle-check' }}"></i>
+                                    </button>
+                                </x-ui.tooltip>
+                            @endcan
+                            @can('users.delete')
+                                <x-ui.tooltip text="Excluir">
+                                    <button @click="confirmAction('Confirma a exclusão deste usuário?', () => $wire.delete({{ $user->id }}))"
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(220, 38, 38, 0.1); color: #DC2626;">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </x-ui.tooltip>
+                            @endcan
+                        @endif
                     @endif
                 </td>
             </tr>

@@ -4,6 +4,8 @@ use App\Livewire\Admin\Users\UserForm;
 use App\Livewire\Admin\Users\UserIndex;
 use App\Models\User;
 use Database\Seeders\AclSeeder;
+use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -409,4 +411,91 @@ test('toggleSelectAllOnPage selects then deselects every user on the current pag
 
     $component->call('toggleSelectAllOnPage');
     expect($component->get('selected'))->toHaveCount(0);
+});
+
+test('forbids opening the edit form for a user who only has users.view', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('users.view');
+    $this->actingAs($viewer);
+    $target = User::factory()->create();
+
+    Livewire::test(UserIndex::class)->call('edit', $target->id)->assertForbidden();
+});
+
+test('does not let the browser load a user into the form by writing editingUserId directly', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('users.view');
+    $this->actingAs($viewer);
+    $target = User::factory()->create();
+
+    expect(fn () => Livewire::test(UserIndex::class)->set('editingUserId', $target->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+test('shows each row and bulk action only to users who hold its permission', function (array $permissions, array $visible, array $hidden) {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo($permissions);
+    $this->actingAs($viewer);
+    $target = User::factory()->create();
+
+    Livewire::test(UserIndex::class)
+        ->set('selected', [$target->id])
+        ->assertSeeHtml($visible)
+        ->assertDontSeeHtml($hidden);
+})->with([
+    'users.view only' => [
+        ['users.view'],
+        [],
+        ['wire:click="edit(', 'wire:change="changeRole(', 'toggleBlock(', '$wire.delete(', 'wire:model.live="selected"', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"', '$wire.bulkDelete('],
+    ],
+    'users.update' => [
+        ['users.view', 'users.update'],
+        ['wire:click="edit(', 'wire:change="changeRole(', 'toggleBlock(', 'wire:model.live="selected"', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"'],
+        ['$wire.delete(', '$wire.bulkDelete('],
+    ],
+    'users.delete' => [
+        ['users.view', 'users.delete'],
+        ['$wire.delete(', 'wire:model.live="selected"', '$wire.bulkDelete('],
+        ['wire:click="edit(', 'wire:change="changeRole(', 'toggleBlock(', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"'],
+    ],
+]);
+
+test('goes back to the last page after deleting the only user on it', function () {
+    actingAsRole('Super Administrador');
+    $users = collect(range(1, 11))->map(fn (int $number): User => User::factory()->create(['name' => sprintf('Paginacao %02d', $number)]));
+
+    Livewire::test(UserIndex::class)
+        ->set('search', 'Paginacao')
+        ->call('gotoPage', 2)
+        ->assertSet('paginators.page', 2)
+        ->assertSee('Paginacao 11')
+        ->call('delete', $users->last()->id)
+        ->assertSet('paginators.page', 1)
+        ->assertSee('Paginacao 10')
+        ->assertDontSee('Paginacao 11');
+});
+
+test('the list loads the roles of every user with a fixed number of queries', function () {
+    actingAsRole('Super Administrador');
+    User::factory()->count(2)->create()->each->assignRole('Defensor');
+
+    $countQueries = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::test(UserIndex::class);
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $queries;
+    };
+
+    $countQueries();
+    $withFewUsers = $countQueries();
+    User::factory()->count(6)->create()->each->assignRole('Defensor');
+    $withManyUsers = $countQueries();
+
+    expect($withManyUsers)->toBe($withFewUsers);
 });
