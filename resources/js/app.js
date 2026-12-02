@@ -94,7 +94,7 @@ function highlightHtml(code) {
     return out;
 }
 
-// Reindenta o HTML gerado (botão "Format code") refazendo a árvore via
+// Reindenta o HTML gerado (botão "Formatar código") refazendo a árvore via
 // DOMParser e serializando com indentação — sem pacote externo. Não
 // preserva espaçamento sensível de inline (ex. dentro de <pre>), mas é
 // suficiente pra conferir/ajustar a estrutura do artigo.
@@ -143,7 +143,7 @@ const COLOR_PRESETS = [
     '#ffffff', '#d1d5db', '#9ca3af', '#6b7280', '#374151', '#000000',
 ];
 
-// Conversões de cor usadas pelo modal "Color Picker" (quadrado de
+// Conversões de cor usadas pelo modal "Seletor de cor" (quadrado de
 // saturação/valor + barra de matiz + campos R/G/B/hex) — na mão, sem
 // biblioteca, igual ao resto do realce/formatação deste arquivo.
 function hsvToRgb(h, s, v) {
@@ -198,9 +198,10 @@ function hexToRgb(hex) {
     return { r: parseInt(match[1], 16), g: parseInt(match[2], 16), b: parseInt(match[3], 16) };
 }
 
-// Transformações do menu "Aa" da toolbar (lowercase/UPPERCASE/Title Case) —
-// só mexe nos caracteres, nunca no tamanho da string, então as posições no
-// documento não mudam (ver transformCase() em window.tiptapEditor()).
+// Transformações do menu "Aa" da toolbar (minúsculas/MAIÚSCULAS/Primeira
+// Letra Maiúscula) — só mexe nos caracteres, nunca no tamanho da string,
+// então as posições no documento não mudam (ver transformCase() em
+// window.tiptapEditor()).
 function applyTextCase(text, mode) {
     if (mode === 'lowercase') {
         return text.toLowerCase();
@@ -234,13 +235,6 @@ function detectCase(text) {
     });
     return isTitleCase ? 'titlecase' : null;
 }
-
-// Dispara o modal de confirmação (x-ui.confirm-modal, incluído uma vez nos
-// layouts) em vez do confirm() nativo do navegador. Uso nos botões:
-// @click="confirmAction('Confirma a exclusão?', () => $wire.delete(123))"
-window.confirmAction = (message, callback) => {
-    window.dispatchEvent(new CustomEvent('request-confirm', { detail: { message, callback } }));
-};
 
 // Extensão de fonte, feita à mão em cima do TextStyle (já instalado) em vez
 // de instalar "@tiptap/extension-font-family" — mesma técnica do pacote
@@ -310,7 +304,7 @@ const FontSize = Extension.create({
 });
 
 // Link com atributo "title" — a extensão oficial já tem href/target/rel,
-// mas não "title" (usado no campo "Title" do modal "Insert/Edit Link").
+// mas não "title" (usado no campo "Título" do modal "Inserir/editar link").
 const LinkWithTitle = Link.extend({
     addAttributes() {
         return {
@@ -324,7 +318,7 @@ const LinkWithTitle = Link.extend({
     },
 });
 
-// Ctrl+K abre o modal "Insert/Edit Link" (ver openLinkModal() em
+// Ctrl+K abre o modal "Inserir/editar link" (ver openLinkModal() em
 // window.tiptapEditor()) — dispara um evento DOM comum (não um custom
 // event do Alpine) que sobe até a div raiz do componente, onde
 // "x-on:open-link-modal" o escuta; é a mesma ponte usada por
@@ -342,7 +336,7 @@ const LinkShortcut = Extension.create({
 });
 
 // Nó genérico <div> — StarterKit só tem <p> (Paragraph) como bloco de texto
-// simples; usado pelo item "Div" do submenu "Blocks" do menu de formato.
+// simples; usado pelo item "Div" do submenu "Blocos" do menu de formato.
 const Div = TiptapNode.create({
     name: 'div',
     group: 'block',
@@ -360,7 +354,7 @@ const Div = TiptapNode.create({
     },
 });
 
-// Marcas usadas pelo submenu "Styles" do menu de formato — classes CSS
+// Marcas usadas pelo submenu "Estilos" do menu de formato — classes CSS
 // simples (ver resources/css/app.css), diferente de Highlight (que já
 // existe pra cor de destaque customizada e também aparece nesse submenu).
 const SmallCaps = Mark.create({
@@ -401,7 +395,7 @@ const ICON_PATHS = {
     alignCenter: 'M4 6h16M8 12h8M4 18h12',
     alignRight: 'M3 6h18M9 12h12M5 18h16',
     alignNone: 'M3 6h18M3 12h18M3 18h18',
-    // Usados pela caixa "Drop files here" do ImagePlaceholder (ver abaixo).
+    // Usados pela caixa "Solte o arquivo aqui" do ImagePlaceholder (ver abaixo).
     imagePlaceholder: 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z',
     uploadFile: 'M3 7a2 2 0 012-2h3.172a2 2 0 011.414.586l1.828 1.828A2 2 0 0012.828 8H19a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM12 17v-6m0 0l-2.5 2.5M12 11l2.5 2.5',
     linkUrl: 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1',
@@ -929,6 +923,7 @@ const ResizableImage = Image.extend({
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.title = title;
+                btn.setAttribute('aria-label', title);
                 btn.innerHTML = html;
                 btn.style.cssText = `
                     display: inline-flex; align-items: center; justify-content: center;
@@ -1170,7 +1165,7 @@ const OrderedListWithStyle = OrderedList.extend({
     },
 });
 
-// Tabela com atributos "width"/"align" — usados pelo item "Table properties"
+// Tabela com atributos "width"/"align" — usados pelo item "Propriedades da tabela"
 // do menu de tabela (openTablePropertiesModal() em window.tiptapEditor()).
 // "draggable: true" deixa arrastar a tabela inteira pra outro lugar do
 // documento (igual TinyMCE) — StarterKit não ativa isso por padrão.
@@ -1422,6 +1417,7 @@ const TableFloatingToolbar = Extension.create({
                         const btn = document.createElement('button');
                         btn.type = 'button';
                         btn.title = title;
+                        btn.setAttribute('aria-label', title);
                         btn.innerHTML = svgIcon(path, 16);
                         btn.style.cssText = `
                             display: inline-flex; align-items: center; justify-content: center;
@@ -1539,7 +1535,7 @@ const TableFloatingToolbar = Extension.create({
                             dropIndicator.style.display = 'block';
                             dropIndicator.style.left = `${drop.rect.left + window.scrollX}px`;
                             dropIndicator.style.width = `${drop.rect.width}px`;
-                            dropIndicator.style.top = `${(drop.after ? drop.rect.bottom : drop.rect.top) + window.scrollY - 1}px`;
+                            dropIndicator.style.top = `${(drop.side === 'bottom' ? drop.rect.bottom : drop.rect.top) + window.scrollY - 1}px`;
                         };
 
                         const onUp = (upEvent) => {
@@ -1632,7 +1628,7 @@ const TableFloatingToolbar = Extension.create({
 });
 
 // Nó temporário inserido pelo botão "Inserir imagem" da toolbar — uma caixa
-// tracejada "Drop files here" com uma barrinha flutuante (enviar arquivo /
+// tracejada "Solte o arquivo aqui" com uma barrinha flutuante (enviar arquivo /
 // usar URL). Nunca fica salvo de verdade: assim que o upload termina (ou a
 // URL é aplicada), vira um nó "image" de verdade no mesmo lugar — ver
 // resolvePlaceholderToImage() em window.tiptapEditor(). Os três eventos
@@ -1671,7 +1667,7 @@ const ImagePlaceholder = TiptapNode.create({
             `;
             box.innerHTML = `
                 ${svgIcon(ICON_PATHS.imagePlaceholder, 22)}
-                <span style="font-size: 0.8125rem; font-family: ui-monospace, monospace;">Drop files here</span>
+                <span style="font-size: 0.8125rem; font-family: ui-monospace, monospace;">Solte o arquivo aqui</span>
             `;
 
             const setDragOver = (on) => {
@@ -1691,7 +1687,7 @@ const ImagePlaceholder = TiptapNode.create({
             });
 
             // Barrinha flutuante com 2 modos: padrão (upload / link) e
-            // "Upload from URL" (voltar / campo / aplicar) — ver TinyMCE/
+            // "Enviar de uma URL" (voltar / campo / aplicar) — ver TinyMCE/
             // Tiptap "Insert image" como referência de design.
             const toolbar = document.createElement('div');
             toolbar.style.cssText = `
@@ -1705,6 +1701,7 @@ const ImagePlaceholder = TiptapNode.create({
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.title = title;
+                btn.setAttribute('aria-label', title);
                 btn.innerHTML = html;
                 btn.style.cssText = `
                     display: inline-flex; align-items: center; justify-content: center;
@@ -1720,19 +1717,19 @@ const ImagePlaceholder = TiptapNode.create({
 
             const renderDefaultMode = () => {
                 toolbar.innerHTML = '';
-                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.uploadFile), 'Upload file', () => {
+                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.uploadFile), 'Enviar arquivo', () => {
                     const pos = thisPos();
                     if (pos !== null) dispatch('image-placeholder-pick', { pos });
                 }));
-                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.linkUrl), 'Upload from URL', renderUrlMode));
+                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.linkUrl), 'Enviar de uma URL', renderUrlMode));
             };
 
             const renderUrlMode = () => {
                 toolbar.innerHTML = '';
-                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.back), 'Back', renderDefaultMode));
+                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.back), 'Voltar', renderDefaultMode));
 
                 const label = document.createElement('span');
-                label.textContent = 'Upload from URL:';
+                label.textContent = 'Enviar de uma URL:';
                 label.style.cssText = 'font-size: 0.8125rem; color: var(--text-secondary, #475569); padding: 0 4px; white-space: nowrap;';
                 toolbar.appendChild(label);
 
@@ -1756,7 +1753,7 @@ const ImagePlaceholder = TiptapNode.create({
                     const pos = thisPos();
                     if (url && pos !== null) dispatch('image-placeholder-url', { pos, url });
                 };
-                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.apply), 'Apply', apply));
+                toolbar.appendChild(iconButton(svgIcon(ICON_PATHS.apply), 'Aplicar', apply));
 
                 input.focus();
             };
@@ -1862,6 +1859,12 @@ window.tiptapEditor = (config) => {
                     TaskList,
                     TaskItem.configure({
                         nested: true,
+                        // O rótulo padrão do checkbox vem em inglês ("Task item
+                        // checkbox for ...") e é o que o leitor de tela anuncia
+                        // no editor; só o NodeView usa isso, o HTML salvo não.
+                        a11y: {
+                            checkboxLabel: (node) => `Item de tarefa: ${node.textContent || 'item de tarefa vazio'}`,
+                        },
                     }),
                     Superscript,
                     Subscript,
@@ -1898,7 +1901,7 @@ window.tiptapEditor = (config) => {
         tick: 0,
 
         // Menu "Formato" (Parágrafo ▾): um dropdown com 5 categorias
-        // (Headings/Inline/Blocks/Align/Styles), cada uma abrindo um
+        // (Títulos/Em linha/Blocos/Alinhar/Estilos), cada uma abrindo um
         // submenu lateral ao passar o mouse — ver tiptap.blade.php.
         formatMenuOpen: false,
         formatSubmenu: null,
@@ -1920,7 +1923,7 @@ window.tiptapEditor = (config) => {
         },
 
         // Rótulo do botão do menu "Formato" — mostra o bloco atual
-        // (Heading 1..6, Blockquote, Pre, Div ou Paragraph).
+        // (Título 1..6, Citação, Bloco de código, Div ou Parágrafo).
         currentBlockLabel() {
             this.tick; // eslint-disable-line no-unused-expressions
             const editor = tiptapInstances.get(this.$refs.editor);
@@ -1945,7 +1948,7 @@ window.tiptapEditor = (config) => {
         },
 
         // Dropdown de "Cor do texto" / "Cor de destaque" (paleta de presets +
-        // remover cor + abrir o Color Picker) e o modal "Color Picker"
+        // remover cor + abrir o Seletor de cor) e o modal "Seletor de cor"
         // (quadrado de saturação/valor + barra de matiz + R/G/B/hex) — igual
         // ao seletor de cor do Google Docs, que foi a referência pedida.
         colorPresets: COLOR_PRESETS,
@@ -2057,9 +2060,10 @@ window.tiptapEditor = (config) => {
             this.syncColorModalFromHsv();
         },
 
-        // Menu "Aa" (lowercase / UPPERCASE / Title Case) — transforma o texto
-        // selecionado na própria seleção, preservando negrito/itálico/etc.
-        // (troca só o conteúdo de cada nó de texto, não o nó em si).
+        // Menu "Aa" (minúsculas / MAIÚSCULAS / Primeira Letra Maiúscula) —
+        // transforma o texto selecionado na própria seleção, preservando
+        // negrito/itálico/etc. (troca só o conteúdo de cada nó de texto, não
+        // o nó em si).
         caseMenuOpen: false,
 
         toggleCaseMenu() {
@@ -2134,7 +2138,7 @@ window.tiptapEditor = (config) => {
             return editor ? editor.can()[action]() : false;
         },
 
-        // Modal "Insert/Edit Link" (abas General/Upload) — a aba Upload
+        // Modal "Inserir/editar link" (abas Geral/Enviar arquivo) — a aba de upload
         // reaproveita o wire:model do botão de imagem da toolbar (ver
         // "linkModalUploadPending" no listener "tiptap-image-inserted" do
         // componente, no tiptap.blade.php, e o comentário no topo do arquivo).
@@ -2229,8 +2233,8 @@ window.tiptapEditor = (config) => {
             });
         },
 
-        // Botão "Inserir imagem" da toolbar: insere a caixa "Drop files
-        // here" (ImagePlaceholder) em vez de abrir o seletor de arquivo
+        // Botão "Inserir imagem" da toolbar: insere a caixa "Solte o arquivo
+        // aqui" (ImagePlaceholder) em vez de abrir o seletor de arquivo
         // direto — igual ao Tiptap/TinyMCE, dá pra escolher arquivo OU
         // colar uma URL na própria barrinha flutuante da caixa.
         insertImagePlaceholder() {
@@ -2240,7 +2244,7 @@ window.tiptapEditor = (config) => {
         },
 
         // Posição (no documento) do ImagePlaceholder esperando o resultado
-        // de um upload disparado por ele mesmo (botão "Upload file" ou
+        // de um upload disparado por ele mesmo (botão "Enviar arquivo" ou
         // arquivo arrastado direto na caixa) — ver handleImageInserted().
         pendingPlaceholderPos: null,
 
@@ -2286,7 +2290,7 @@ window.tiptapEditor = (config) => {
             this.insertImageUrl(url);
         },
 
-        // Arquivo solto direto na caixa "Drop files here" (evento
+        // Arquivo solto direto na caixa "Solte o arquivo aqui" (evento
         // "image-placeholder-file", disparado pelo NodeView do
         // ImagePlaceholder): injeta o arquivo (via DataTransfer, já que não
         // dá pra copiar um FileList de um input pra outro diretamente) no
@@ -2305,8 +2309,9 @@ window.tiptapEditor = (config) => {
         // que aparece ao selecionar a imagem (ver addNodeView() acima) —
         // ela chama o editor direto, não passa por aqui.
 
-        // Menu "Table" da toolbar — grade pra escolher tamanho, e os
-        // submenus Cell/Row/Column/Sort + Table properties/Delete table.
+        // Menu "Tabela" da toolbar — grade pra escolher tamanho, e os
+        // submenus Célula/Linha/Coluna/Ordenar + Propriedades da tabela/
+        // Excluir tabela.
         tableMenuOpen: false,
         tableSubmenu: null, // 'table' | 'cell' | 'row' | 'column' | 'sort' | null
         gridHoverRows: 0,
@@ -2326,7 +2331,7 @@ window.tiptapEditor = (config) => {
             this.gridHoverCols = 0;
         },
 
-        // Menu "Alinhamento" (Left/Center/Right/Justify) — igual TinyMCE.
+        // Menu "Alinhamento" (Esquerda/Centro/Direita/Justificado) — igual TinyMCE.
         alignMenuOpen: false,
 
         toggleAlignMenu() {
@@ -2346,8 +2351,9 @@ window.tiptapEditor = (config) => {
             this.closeTableMenu();
         },
 
-        // Habilita/desabilita Cell/Row/Column/Sort/Table properties/Delete
-        // table no menu — "Table" (inserir nova) fica sempre habilitado.
+        // Habilita/desabilita Célula/Linha/Coluna/Ordenar/Propriedades da
+        // tabela/Excluir tabela no menu — "Tabela" (inserir nova) fica
+        // sempre habilitado.
         insideTable() {
             this.tick; // eslint-disable-line no-unused-expressions
             const editor = tiptapInstances.get(this.$refs.editor);
@@ -2414,7 +2420,7 @@ window.tiptapEditor = (config) => {
             this.closeTableMenu();
         },
 
-        // Modal "Table properties" (largura + alinhamento) — ver TableWithStyle
+        // Modal "Propriedades da tabela" (largura + alinhamento) — ver TableWithStyle
         // em app.js para os atributos "width"/"align" da própria tabela.
         tablePropertiesOpen: false,
         tablePropertiesWidth: '',
@@ -2448,7 +2454,7 @@ window.tiptapEditor = (config) => {
             this.cmd((editor) => editor.chain().toggleTaskList().run());
         },
 
-        // Menus "List Styles" dos botões de lista (igual TinyMCE): o ícone
+        // Menus "Estilos de lista" dos botões de lista (igual TinyMCE): o ícone
         // continua ligando/desligando a lista com um clique, a setinha ao
         // lado abre a grade de estilos (list-style-type via BulletListWithStyle/
         // OrderedListWithStyle, ver app.js).
@@ -2511,8 +2517,8 @@ window.tiptapEditor = (config) => {
 
         // Modal "Ver código" (igual TinyMCE): abre com o HTML atual, deixa
         // editar com realce de sintaxe + números de linha, e só aplica de
-        // volta no editor WYSIWYG se clicar "Save code" — "Cancel" descarta
-        // o que foi digitado ali.
+        // volta no editor WYSIWYG se clicar "Salvar código" — "Cancelar"
+        // descarta o que foi digitado ali.
         codeViewOpen: false,
         codeViewContent: '',
         codeViewFullscreen: false,

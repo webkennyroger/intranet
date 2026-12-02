@@ -1,8 +1,7 @@
 {{--
     Linha fininha (sem área, sem card) pra mostrar uma tendência dentro de
     um painel maior — ex. o número de destaque do card "Notícias" do
-    dashboard. Pra sparkline completa (com área e borda própria), ver
-    x-admin.trend-stat-card.
+    dashboard.
 --}}
 @props([
     'values' => [],

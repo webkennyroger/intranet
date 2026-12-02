@@ -189,15 +189,15 @@ test('inserir imagem, alinhar à esquerda/direita (float) e redimensionar funcio
         ->click('text=Salvar código');
 
     $page->click('[data-tip="Inserir imagem"]');
-    $page->click('[title="Upload from URL"]');
-    // O input da caixa "Drop files here" é criado via document.createElement
+    $page->click('[title="Enviar de uma URL"]');
+    // O input da caixa "Solte o arquivo aqui" é criado via document.createElement
     // puro (não é x-model do Alpine) — preencher direto via DOM evita uma
     // instabilidade do fill() do Playwright nesse input específico (gerado
     // dinamicamente dentro de uma barrinha posicionada em absolute).
     $page->script(
         "document.querySelector('input[placeholder=\"https://\"]:not([x-model])').value = ".json_encode($this->imageUrl)
     );
-    $page->click('[title="Apply"]');
+    $page->click('[title="Aplicar"]');
 
     $page->assertSourceHas('<img');
 
@@ -246,11 +246,11 @@ test('arrastar a imagem para o lado de um parágrafo flutua ela com float corret
         ->click('text=Salvar código');
 
     $page->click('[data-tip="Inserir imagem"]');
-    $page->click('[title="Upload from URL"]');
+    $page->click('[title="Enviar de uma URL"]');
     $page->script(
         "document.querySelector('input[placeholder=\"https://\"]:not([x-model])').value = ".json_encode($this->imageUrl)
     );
-    $page->click('[title="Apply"]');
+    $page->click('[title="Aplicar"]');
     $page->assertSourceHas('<img');
 
     $result = $page->script(<<<'JS'
