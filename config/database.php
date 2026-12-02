@@ -38,10 +38,16 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Sessões, cache e fila também gravam neste mesmo arquivo: WAL deixa
+            // leitores e um escritor trabalharem juntos, e o busy_timeout faz o
+            // escritor seguinte esperar (em ms) em vez de falhar com "database is locked".
+            'busy_timeout' => env('DB_BUSY_TIMEOUT', 5000),
+            'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
+            'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
+            // IMMEDIATE pega o bloqueio de escrita no início da transação e espera pelo
+            // busy_timeout; com DEFERRED (padrão), uma transação que lê e depois escreve
+            // falha na hora com "database is locked" se outra gravou nesse intervalo.
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'IMMEDIATE'),
         ],
 
         'mysql' => [
