@@ -4,13 +4,32 @@
     O seletor e a pré-visualização rodam só no navegador (Alpine, estado
     ligado a $primaryColor via entangle): nada é gravado até clicar em
     "Salvar cor", que recarrega a página pra aplicar a nova cor no layout.
+    O aviso "salva com sucesso" vem no evento appearance-saved-reload: é
+    guardado no sessionStorage, o reload acontece e a página recarregada o
+    mostra uma única vez (o x-init abaixo), já com a cor nova.
 --}}
 <div
     class="space-y-4"
-    x-on:appearance-saved-reload.window="window.location.reload()"
+    x-init="showSavedNotice()"
+    x-on:appearance-saved-reload.window="rememberNoticeAndReload($event.detail)"
     x-data="{
         color: $wire.entangle('primaryColor'),
-        fallback: '#00C950',
+        // Métodos (e não try/catch direto nos atributos): o Alpine só trata como instrução um
+        // atributo que começa com if/let/const; um 'try {' vira expressão e dá SyntaxError.
+        showSavedNotice() {
+            try {
+                const saved = sessionStorage.getItem('appearance-saved-toast');
+                if (saved) {
+                    sessionStorage.removeItem('appearance-saved-toast');
+                    this.$nextTick(() => window.dispatchEvent(new CustomEvent('toast', { detail: JSON.parse(saved) })));
+                }
+            } catch (e) {}
+        },
+        rememberNoticeAndReload(detail) {
+            try { sessionStorage.setItem('appearance-saved-toast', JSON.stringify(detail)); } catch (e) {}
+            window.location.reload();
+        },
+        fallback: @js(\App\Models\SiteSetting::DEFAULT_PRIMARY_COLOR),
         names: @js(array_flip($palette)),
         get valid() { return /^#[0-9a-f]{6}$/i.test(this.color ?? ''); },
         get shown() { return this.valid ? this.color.toUpperCase() : this.fallback; },
@@ -99,14 +118,16 @@
                 </div>
             </div>
 
-            <div class="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3" style="border-top: 1px solid var(--border-color);">
-                <x-ui.button type="button" variant="ghost" x-on:click="pick(fallback)">
-                    <i class="fa-solid fa-rotate-left mr-1.5"></i> Restaurar padrão
-                </x-ui.button>
-                <x-ui.button type="submit" x-bind:disabled="! valid">
-                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Salvar cor
-                </x-ui.button>
-            </div>
+            @can('appearance.update')
+                <div class="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3" style="border-top: 1px solid var(--border-color);">
+                    <x-ui.button type="button" variant="ghost" x-on:click="pick(fallback)">
+                        <i class="fa-solid fa-rotate-left mr-1.5"></i> Restaurar padrão
+                    </x-ui.button>
+                    <x-ui.button type="submit" x-bind:disabled="! valid">
+                        <i class="fa-solid fa-floppy-disk mr-1.5"></i> Salvar cor
+                    </x-ui.button>
+                </div>
+            @endcan
         </x-ui.card>
 
         <!-- Pré-visualização: sempre no modo claro, com a cor escolhida ao vivo -->

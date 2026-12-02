@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -11,6 +12,15 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SiteSetting extends Model
 {
+    /** Cor de destaque padrão (green-500 do Tailwind v4). */
+    public const DEFAULT_PRIMARY_COLOR = '#00C950';
+
+    /**
+     * Formato aceito para a cor de destaque: "#" e seis dígitos hexadecimais.
+     * O "D" faz o "$" valer só no fim do texto (sem ele, um "\n" no final passaria).
+     */
+    public const COLOR_PATTERN = '/^#[0-9a-fA-F]{6}$/D';
+
     protected $fillable = [
         'primary_color',
     ];
@@ -18,8 +28,23 @@ class SiteSetting extends Model
     public static function current(): self
     {
         return static::firstOrCreate(['id' => 1], [
-            'primary_color' => '#00C950',
+            'primary_color' => self::DEFAULT_PRIMARY_COLOR,
         ]);
+    }
+
+    /**
+     * A cor de destaque sempre sai como um #RRGGBB válido: o valor vai direto
+     * para o CSS dos layouts e para as contas de cor abaixo, e uma linha antiga
+     * ou editada à mão no banco (nome de cor, "#fff", CSS solto) derrubaria
+     * toda página do sistema. Valor inválido vira a cor padrão.
+     */
+    protected function primaryColor(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value): string => $value !== null && preg_match(self::COLOR_PATTERN, $value) === 1
+                ? $value
+                : self::DEFAULT_PRIMARY_COLOR,
+        );
     }
 
     public function primaryLightColor(): string

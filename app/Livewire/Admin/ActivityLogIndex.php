@@ -2,23 +2,16 @@
 
 namespace App\Livewire\Admin;
 
-use App\Livewire\Concerns\ComputesWeeklyTrend;
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\ActivityLog;
-use App\Models\Article;
-use App\Models\Document;
-use App\Models\Event;
-use App\Models\ForumTopic;
-use App\Models\PhotoAlbum;
-use App\Models\ServiceLink;
-use App\Models\Training;
 use App\Models\User;
-use App\Models\Video;
 use App\Services\ActivityLogExportService;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Tela admin "Histórico de Atividades": lista os registros de ActivityLog
@@ -27,23 +20,7 @@ use Livewire\WithPagination;
  */
 class ActivityLogIndex extends Component
 {
-    use ComputesWeeklyTrend, WithPagination;
-
-    /**
-     * Modelos rastreados pelo log, mapeados para o rótulo exibido no
-     * filtro "Tipo" e na listagem.
-     */
-    public const SUBJECT_TYPES = [
-        Article::class => 'Mural',
-        Document::class => 'Documento',
-        ServiceLink::class => 'Serviço',
-        PhotoAlbum::class => 'Álbum de Fotos',
-        Video::class => 'Vídeo',
-        Event::class => 'Evento',
-        Training::class => 'Capacitação',
-        User::class => 'Usuário',
-        ForumTopic::class => 'Fórum',
-    ];
+    use ClampsPagination, WithPagination;
 
     /**
      * Ações possíveis de um log, usadas tanto nas abas de filtro quanto
@@ -111,6 +88,9 @@ class ActivityLogIndex extends Component
         $this->validate([
             'dateFrom' => ['required', 'date'],
             'dateTo' => ['required', 'date', 'after_or_equal:dateFrom'],
+        ], [], [
+            'dateFrom' => 'data inicial',
+            'dateTo' => 'data final',
         ]);
 
         $this->periodFilter = '';
@@ -134,9 +114,22 @@ class ActivityLogIndex extends Component
         $this->selected = [];
     }
 
+    /**
+     * Carrega o registro e só então manda o navegador abrir o modal: assim ele
+     * nunca abre vazio nem com o conteúdo do registro visto antes. Um registro
+     * que já não existe (excluído por outro admin) não abre nada e avisa.
+     */
     public function openDetail(int $logId): void
     {
+        if (! ActivityLog::whereKey($logId)->exists()) {
+            $this->selectedLogId = null;
+            $this->dispatch('toast', title: 'Histórico de Atividades', message: 'Este registro não existe mais.', variant: 'warning');
+
+            return;
+        }
+
         $this->selectedLogId = $logId;
+        $this->dispatch('open-modal', 'activity-log-detail');
     }
 
     public function closeDetail(): void
@@ -146,12 +139,7 @@ class ActivityLogIndex extends Component
 
     public function toggleSelectAllOnPage(): void
     {
-        $pageIds = (clone $this->filteredQuery())
-            ->when($this->actionFilter !== '', fn ($query) => $query->where('action', $this->actionFilter))
-            ->latest()
-            ->paginate(10)
-            ->pluck('id')
-            ->all();
+        $pageIds = $this->listedLogs()->pluck('id')->all();
 
         if (array_diff($pageIds, $this->selected) === []) {
             $this->selected = array_values(array_diff($this->selected, $pageIds));
@@ -184,51 +172,85 @@ class ActivityLogIndex extends Component
 
     /**
      * Exporta os registros que batem com os filtros atuais da tela (busca,
-     * tipo, período, usuário e aba de ação) — não só a página atual.
+     * tipo, período, usuário e aba de ação) — não só a página atual. A ação
+     * devolve uma resposta de download (stream): é o único retorno que o
+     * Livewire entrega ao navegador como arquivo.
      */
-    public function exportExcel(): Response
+    public function exportExcel(): StreamedResponse
     {
-        $logs = $this->exportableLogs();
-        $bytes = app(ActivityLogExportService::class)->toXlsx($logs);
+        abort_unless(auth()->user()->can('activity-log.view'), 403);
 
-        return response($bytes, 200, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="historico-de-atividades-'.now()->format('Y-m-d').'.xlsx"',
-        ]);
+        $bytes = app(ActivityLogExportService::class)->toXlsx($this->exportableLogs());
+
+        return $this->downloadOf($bytes, 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
 
-    public function exportPdf(): Response
+    public function exportPdf(): StreamedResponse
     {
-        $logs = $this->exportableLogs();
-        $bytes = app(ActivityLogExportService::class)->toPdf($logs);
+        abort_unless(auth()->user()->can('activity-log.view'), 403);
 
-        return response($bytes, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="historico-de-atividades-'.now()->format('Y-m-d').'.pdf"',
-        ]);
+        $bytes = app(ActivityLogExportService::class)->toPdf($this->exportableLogs());
+
+        return $this->downloadOf($bytes, 'pdf', 'application/pdf');
     }
 
+    private function downloadOf(string $bytes, string $extension, string $contentType): StreamedResponse
+    {
+        $name = 'historico-de-atividades-'.now()->locale('pt_BR')->isoFormat('YYYY-MM-DD').'.'.$extension;
+
+        return response()->streamDownload(function () use ($bytes): void {
+            echo $bytes;
+        }, $name, ['Content-Type' => $contentType]);
+    }
+
+    /**
+     * @return Collection<int, ActivityLog>
+     */
     private function exportableLogs(): Collection
     {
-        return (clone $this->filteredQuery())
-            ->when($this->actionFilter !== '', fn ($query) => $query->where('action', $this->actionFilter))
-            ->with(['user'])
-            ->latest()
-            ->get();
+        return $this->listedQuery()->with('user')->get();
     }
 
+    /**
+     * A página atual da lista: os filtros da tela mais a aba de ação ativa.
+     *
+     * @return LengthAwarePaginator<int, ActivityLog>
+     */
+    private function listedLogs(): LengthAwarePaginator
+    {
+        return $this->paginateClamped($this->listedQuery()->with('user'), 10);
+    }
+
+    /**
+     * Os registros que a lista mostra, do mais novo para o mais antigo (o id
+     * desempata os registros do mesmo segundo, para a ordem não mudar de uma
+     * página para outra).
+     *
+     * @return Builder<ActivityLog>
+     */
+    private function listedQuery(): Builder
+    {
+        return $this->filteredQuery()
+            ->when($this->actionFilter !== '', fn (Builder $query) => $query->where('action', $this->actionFilter))
+            ->latest()
+            ->latest('id');
+    }
+
+    /**
+     * Os filtros da tela, sem a aba de ação (as abas contam cada ação sobre este resultado).
+     *
+     * @return Builder<ActivityLog>
+     */
     private function filteredQuery(): Builder
     {
         return ActivityLog::query()
-            ->when($this->search !== '', fn ($query) => $query->where(fn ($query) => $query
-                ->where('description', 'like', "%{$this->search}%")
-                ->orWhereHas('user', fn ($query) => $query->where('name', 'like', "%{$this->search}%"))))
-            ->when($this->typeFilter !== '', fn ($query) => $query->where('subject_type', $this->typeFilter))
-            ->when($this->userFilter !== '', fn ($query) => $query->where('user_id', $this->userFilter))
-            ->when($this->periodFilter === 'today', fn ($query) => $query->whereDate('created_at', today()))
-            ->when($this->periodFilter === 'week', fn ($query) => $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]))
-            ->when($this->periodFilter === 'month', fn ($query) => $query->whereMonth('created_at', now()->month)->whereYear('created_at', now()->year))
-            ->when($this->dateFrom !== '' && $this->dateTo !== '', fn ($query) => $query->whereBetween('created_at', [
+            ->when($this->search !== '', fn (Builder $query) => $query->search($this->search))
+            ->when($this->typeFilter !== '', fn (Builder $query) => $query->where('subject_type', $this->typeFilter))
+            ->when($this->userFilter !== '', fn (Builder $query) => $query->where('user_id', $this->userFilter))
+            ->when($this->periodFilter === 'today', fn (Builder $query) => $query->whereDate('created_at', today()))
+            ->when($this->periodFilter === 'week', fn (Builder $query) => $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]))
+            ->when($this->periodFilter === 'month', fn (Builder $query) => $query->whereMonth('created_at', now()->month)->whereYear('created_at', now()->year))
+            ->when($this->dateFrom !== '' && $this->dateTo !== '', fn (Builder $query) => $query->whereBetween('created_at', [
                 "{$this->dateFrom} 00:00:00",
                 "{$this->dateTo} 23:59:59",
             ]));
@@ -236,14 +258,10 @@ class ActivityLogIndex extends Component
 
     public function render()
     {
-        $logs = (clone $this->filteredQuery())
-            ->when($this->actionFilter !== '', fn ($query) => $query->where('action', $this->actionFilter))
-            ->with(['user', 'subject'])
-            ->latest()
-            ->paginate(10);
+        $logs = $this->listedLogs();
 
         $tabCounts = collect(self::ACTIONS)->mapWithKeys(fn ($label, $action) => [
-            $action => (clone $this->filteredQuery())->when($action !== '', fn ($query) => $query->where('action', $action))->count(),
+            $action => $this->filteredQuery()->when($action !== '', fn (Builder $query) => $query->where('action', $action))->count(),
         ]);
 
         $userOptions = User::whereIn('id', ActivityLog::query()->whereNotNull('user_id')->distinct()->pluck('user_id'))
@@ -254,13 +272,7 @@ class ActivityLogIndex extends Component
             'logs' => $logs,
             'allSelectedOnPage' => $logs->isNotEmpty() && array_diff($logs->pluck('id')->all(), $this->selected) === [],
             'tabCounts' => $tabCounts,
-            'totalTrend' => $this->weeklyTrend(clone $this->filteredQuery(), 'created_at'),
-            'stats' => [
-                'total' => (clone $this->filteredQuery())->count(),
-                'today' => (clone $this->filteredQuery())->whereDate('created_at', today())->count(),
-                'thisWeek' => (clone $this->filteredQuery())->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
-            ],
-            'typeOptions' => self::SUBJECT_TYPES,
+            'typeOptions' => ActivityLog::SUBJECT_LABELS,
             'userOptions' => $userOptions,
             'selectedLog' => $this->selectedLogId ? ActivityLog::with('user')->find($this->selectedLogId) : null,
         ])->layout('layouts.admin', ['title' => 'Histórico de Atividades']);

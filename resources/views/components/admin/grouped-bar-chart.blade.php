@@ -29,7 +29,7 @@
                         <span class="flex items-center gap-1.5" style="color: var(--text-secondary);">
                             <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {{ $s['color'] }};"></span>{{ $s['label'] }}
                         </span>
-                        <span class="font-bold" style="color: var(--text-primary);">{{ $s['values'][$i] }}</span>
+                        <span class="font-bold" style="color: var(--text-primary);">{{ $s['values'][$i] ?? 0 }}</span>
                     </div>
                 @endforeach
             </div>

@@ -237,3 +237,55 @@ test('deleting a forum topic from the admin moderation page is logged', function
 
     expect(ActivityLog::where('action', 'deleted')->where('subject_id', $topic->id)->exists())->toBeTrue();
 });
+
+test('saving a user without changing anything does not log an update', function () {
+    actingAsSuperAdminForLogging();
+    $user = User::factory()->create(['birth_date' => '1990-05-17', 'department' => 'Núcleo Cível']);
+    $user->assignRole('Administrador');
+
+    Livewire::test(UserForm::class, ['user' => $user])->call('save')->assertHasNoErrors();
+
+    expect(ActivityLog::where('action', 'updated')->where('subject_id', $user->id)->exists())->toBeFalse();
+});
+
+test('changing the birth date of a user logs both dates as plain dates', function () {
+    actingAsSuperAdminForLogging();
+    $user = User::factory()->create(['birth_date' => '1990-05-17']);
+    $user->assignRole('Administrador');
+
+    Livewire::test(UserForm::class, ['user' => $user])
+        ->set('birthDate', '1991-06-18')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $log = ActivityLog::where('action', 'updated')->where('subject_id', $user->id)->sole();
+    expect($log->changes)->toBe(['birth_date' => ['old' => '1990-05-17', 'new' => '1991-06-18']]);
+});
+
+test('saving an event without changing anything does not log an update', function () {
+    actingAsSuperAdminForLogging();
+    $category = EventCategory::factory()->create();
+    $event = Event::factory()->create(['event_category_id' => $category->id, 'starts_at' => '2026-11-10 09:00:00', 'ends_at' => '2026-11-10 11:30:00']);
+
+    Livewire::test(EventForm::class, ['event' => $event])->call('save')->assertHasNoErrors();
+
+    expect(ActivityLog::where('action', 'updated')->where('subject_id', $event->id)->exists())->toBeFalse();
+});
+
+test('rescheduling an event logs the old and the new moment as plain dates with time', function () {
+    actingAsSuperAdminForLogging();
+    $category = EventCategory::factory()->create();
+    $event = Event::factory()->create(['event_category_id' => $category->id, 'starts_at' => '2026-11-10 09:00:00', 'ends_at' => '2026-11-10 11:30:00']);
+
+    Livewire::test(EventForm::class, ['event' => $event])
+        ->set('startsAt', '2026-11-10T14:30')
+        ->set('endsAt', '2026-11-10T16:00')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $log = ActivityLog::where('action', 'updated')->where('subject_id', $event->id)->sole();
+    expect($log->changes)->toBe([
+        'starts_at' => ['old' => '2026-11-10 09:00:00', 'new' => '2026-11-10 14:30:00'],
+        'ends_at' => ['old' => '2026-11-10 11:30:00', 'new' => '2026-11-10 16:00:00'],
+    ]);
+});

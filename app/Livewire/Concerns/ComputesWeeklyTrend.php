@@ -8,8 +8,8 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 /**
  * Calcula a série acumulada dos últimos 7 dias de uma query (quantos
  * registros já existiam até cada dia) e a variação percentual entre o
- * primeiro e o último dia — usada nos mini-gráficos (sparkline) dos cards
- * de estatística do admin.
+ * primeiro e o último dia — usada no mini-gráfico (sparkline) de curtidas do
+ * card "Notícias" do Painel.
  */
 trait ComputesWeeklyTrend
 {
@@ -48,6 +48,6 @@ trait ComputesWeeklyTrend
      */
     private function emptyWeeklyTrend(): array
     {
-        return ['values' => [], 'changePercent' => 0];
+        return ['values' => [], 'changePercent' => 0.0];
     }
 }

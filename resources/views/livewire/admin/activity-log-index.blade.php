@@ -134,22 +134,23 @@
                     </span>
                 </td>
                 <td class="px-4 py-3">
-                    @if ($log->user)
-                        <div class="flex items-center gap-2">
-                            <x-ui.avatar :name="$log->user->name" size="sm" />
-                            <span class="text-sm" style="color: var(--text-primary);">{{ $log->user->name }}</span>
-                        </div>
-                    @else
+                    @if ($log->user_id === null)
                         <span class="text-sm italic" style="color: var(--text-muted);">Sistema</span>
+                    @else
+                        <div class="flex items-center gap-2">
+                            <x-ui.avatar :name="$log->user_name" size="sm" />
+                            <span class="text-sm" style="color: var(--text-primary);">{{ $log->user_name }}</span>
+                        </div>
                     @endif
                 </td>
+                @php($createdAt = $log->created_at->locale('pt_BR'))
                 <td class="px-4 py-3 text-sm" style="color: var(--text-secondary);">
-                    <p>{{ $log->created_at->format('d/m/Y') }}</p>
-                    <p class="text-xs" style="color: var(--text-muted);">{{ $log->created_at->format('H:i:s') }} &middot; {{ $log->created_at->diffForHumans() }}</p>
+                    <p>{{ $createdAt->isoFormat('DD/MM/YYYY') }}</p>
+                    <p class="text-xs" style="color: var(--text-muted);">{{ $createdAt->isoFormat('HH:mm:ss') }} &middot; {{ $createdAt->diffForHumans() }}</p>
                 </td>
                 <td class="px-4 py-3">
                     <x-ui.tooltip text="Ver detalhes">
-                        <button wire:click="openDetail({{ $log->id }})" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'activity-log-detail' }))" class="w-8 h-8 rounded-md flex items-center justify-center transition hover:bg-(--bg-hover)" style="color: var(--text-secondary);">
+                        <button wire:click="openDetail({{ $log->id }})" aria-label="Ver detalhes" class="w-8 h-8 rounded-md flex items-center justify-center transition hover:bg-(--bg-hover)" style="color: var(--text-secondary);">
                             <i class="fa-solid fa-eye text-sm"></i>
                         </button>
                     </x-ui.tooltip>
@@ -227,7 +228,9 @@
 
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--text-muted);">Usuário</p>
-                    @if ($selectedLog->user)
+                    @if ($selectedLog->user_id === null)
+                        <p class="text-sm italic mt-1" style="color: var(--text-muted);">Ação do sistema</p>
+                    @elseif ($selectedLog->user)
                         <div class="flex items-center gap-2 mt-1">
                             <x-ui.avatar :name="$selectedLog->user->name" size="sm" />
                             <div>
@@ -236,13 +239,13 @@
                             </div>
                         </div>
                     @else
-                        <p class="text-sm italic mt-1" style="color: var(--text-muted);">Ação do sistema</p>
+                        <p class="text-sm italic mt-1" style="color: var(--text-muted);">{{ $selectedLog->user_name }}</p>
                     @endif
                 </div>
 
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--text-muted);">Data/Hora</p>
-                    <p class="text-sm mt-1" style="color: var(--text-primary);">{{ $selectedLog->created_at->format('d/m/Y H:i:s') }}</p>
+                    <p class="text-sm mt-1" style="color: var(--text-primary);">{{ $selectedLog->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm:ss') }}</p>
                 </div>
 
                 @if (count($selectedLog->formatted_changes) > 0)
@@ -250,14 +253,14 @@
                         <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--text-muted);">Alterações</p>
                         <div class="mt-1 space-y-1.5">
                             @foreach ($selectedLog->formatted_changes as $label => $change)
-                                <div class="flex items-start gap-2 text-sm">
+                                <div class="flex flex-wrap items-start gap-2 text-sm" wire:key="activity-log-change-{{ $selectedLog->id }}-{{ $loop->index }}">
                                     <span class="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold" style="background-color: var(--bg-elevated); color: var(--text-secondary);">{{ $label }}</span>
-                                    @if (isset($change['old']))
-                                        <span class="line-through" style="color: var(--text-muted);">{{ $change['old'] }}</span>
+                                    @if (array_key_exists('old', $change))
+                                        <x-admin.activity-log-value :value="$change['old']" class="line-through" style="color: var(--text-muted);" />
                                         <span style="color: var(--text-muted);">&rarr;</span>
-                                        <span style="color: var(--text-primary);">{{ $change['new'] }}</span>
+                                        <x-admin.activity-log-value :value="$change['new']" style="color: var(--text-primary);" />
                                     @else
-                                        <span style="color: var(--text-primary);">{{ $change['value'] ?? '' }}</span>
+                                        <x-admin.activity-log-value :value="$change['value'] ?? null" style="color: var(--text-primary);" />
                                     @endif
                                 </div>
                             @endforeach

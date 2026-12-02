@@ -1,7 +1,8 @@
 {{--
     Painel principal (Dashboard) do admin.
-    Mostra banner de boas-vindas, cards de estatísticas, gráficos de
-    atividade e listas de "últimos artigos" / "usuários bloqueados".
+    Mostra banner de boas-vindas, cards de estatísticas, o gráfico de
+    notícias (visitas e curtidas por mês) e as listas de "comentários
+    recentes" e "últimos artigos".
     Cada bloco só aparece se o usuário logado tiver a permissão
     correspondente (conteúdo, usuários ou serviços).
 --}}
@@ -139,10 +140,10 @@
                     <div class="sidebar-card max-h-96 overflow-y-auto p-2 space-y-1">
                         @foreach ($recentComments as $comment)
                             <a href="{{ route('mural.show', $comment->article) }}" class="flex items-start gap-3 rounded-xl p-3 transition hover:bg-slate-50 dark:hover:bg-white/5">
-                                <x-ui.avatar :name="$comment->author?->name ?? '—'" size="sm" />
+                                <x-ui.avatar :name="$comment->author->name" size="sm" />
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-baseline justify-between gap-2">
-                                        <p class="text-sm font-semibold truncate" style="color: var(--text-primary);">{{ $comment->author?->name ?? 'Usuário' }}</p>
+                                        <p class="text-sm font-semibold truncate" style="color: var(--text-primary);">{{ $comment->author->name }}</p>
                                         <span class="text-[11px] shrink-0" style="color: var(--text-muted);">{{ $comment->created_at->locale('pt_BR')->diffForHumans() }}</span>
                                     </div>
                                     <p class="text-xs mt-1 italic line-clamp-2" style="color: var(--text-secondary);">&ldquo;{{ $comment->body }}&rdquo;</p>
@@ -227,7 +228,7 @@
                                                 <span style="color: var(--text-muted);">—</span>
                                             @endif
                                         </td>
-                                        <td class="px-4 py-3 whitespace-nowrap" style="color: var(--text-secondary);">{{ $article->published_at?->format('d/m/Y') ?? $article->created_at->format('d/m/Y') }}</td>
+                                        <td class="px-4 py-3 whitespace-nowrap" style="color: var(--text-secondary);">{{ ($article->published_at ?? $article->created_at)->locale('pt_BR')->isoFormat('DD/MM/YYYY') }}</td>
                                         <td class="px-4 py-3 text-center" style="color: var(--text-secondary);">{{ $article->comments_count }}</td>
                                         <td class="px-4 py-3 text-center" style="color: var(--text-secondary);">{{ $article->liked_by_users_count }}</td>
                                         <td class="px-4 py-3 text-center" style="color: var(--text-secondary);">{{ $article->views_count }}</td>

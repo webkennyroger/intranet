@@ -2,12 +2,13 @@
 
 namespace App\Livewire\Admin;
 
-use App\Enums\UserStatus;
+use App\Livewire\Concerns\ClampsPagination;
 use App\Livewire\Concerns\ComputesWeeklyTrend;
 use App\Models\Article;
 use App\Models\Comment;
 use App\Models\ServiceLink;
 use App\Models\User;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -20,7 +21,7 @@ use Livewire\WithPagination;
  */
 class Dashboard extends Component
 {
-    use ComputesWeeklyTrend, WithoutUrlPagination, WithPagination;
+    use ClampsPagination, ComputesWeeklyTrend, WithoutUrlPagination, WithPagination;
 
     /**
      * Quantos meses o gráfico "Notícias" (visitas x curtidas) mostra —
@@ -57,14 +58,34 @@ class Dashboard extends Component
             return collect();
         }
 
-        return Article::with(['categories', 'author'])
-            ->withCount(['comments', 'likedByUsers'])
-            ->when(
-                $this->articlesSort === 'popular',
-                fn ($query) => $query->orderByDesc('views_count'),
-                fn ($query) => $query->latest('published_at'),
-            )
-            ->paginate(5, pageName: 'articlesPage');
+        return $this->paginateClamped(
+            Article::with('categories')
+                ->withCount(['comments', 'likedByUsers'])
+                ->when(
+                    $this->articlesSort === 'popular',
+                    fn ($query) => $query->orderByDesc('views_count'),
+                    fn ($query) => $query->latest('published_at'),
+                ),
+            5,
+            'articlesPage',
+        );
+    }
+
+    /**
+     * Curtidas dos artigos que ainda existem, dadas por usuários que ainda
+     * existem. A tabela "likes" é polimórfica e só o "user_id" tem chave
+     * estrangeira: excluir um artigo não apaga as curtidas dele, e as de um
+     * usuário excluído (soft delete) continuam lá. Sem estes filtros os totais
+     * ficariam maiores que a soma da coluna "Curtidas" da tabela, que não conta
+     * nenhuma das duas. Os subselects passam pelos models, então respeitam o
+     * soft delete.
+     */
+    private function articleLikes(): QueryBuilder
+    {
+        return DB::table('likes')
+            ->where('likeable_type', (new Article)->getMorphClass())
+            ->whereIn('likeable_id', Article::query()->select('id'))
+            ->whereIn('user_id', User::query()->select('id'));
     }
 
     public function render()
@@ -74,9 +95,11 @@ class Dashboard extends Component
         $canViewUsers = $user->can('users.view');
         $canViewServices = $user->can('services.view');
 
+        // Começa no dia 1: sem isso, em dia 29 a 31 o "subMonths" estoura para o
+        // mês seguinte (31/03 menos 1 mês vira 03/03) e o gráfico repete meses.
         $monthLabels = collect(range(11, 0))
-            ->map(fn ($monthsAgo) => now()->subMonths($monthsAgo))
-            ->map(fn ($date) => ['label' => ucfirst($date->translatedFormat('M')), 'year' => $date->year, 'month' => $date->month]);
+            ->map(fn ($monthsAgo) => now()->startOfMonth()->subMonths($monthsAgo))
+            ->map(fn ($date) => ['label' => ucfirst($date->locale('pt_BR')->isoFormat('MMM')), 'year' => $date->year, 'month' => $date->month]);
 
         $newsMonthLabels = $monthLabels->slice(-$this->newsRange)->values();
 
@@ -87,12 +110,11 @@ class Dashboard extends Component
             'canViewUsers' => $canViewUsers,
             'canViewServices' => $canViewServices,
 
-            'likesTrend' => $canViewContent ? $this->weeklyTrend(DB::table('likes')->where('likeable_type', 'article'), 'created_at') : $emptyTrend,
+            'likesTrend' => $canViewContent ? $this->weeklyTrend($this->articleLikes(), 'created_at') : $emptyTrend,
 
-            'totalArticles' => $canViewContent ? Article::count() : 0,
             'publishedArticles' => $canViewContent ? Article::published()->count() : 0,
             'draftArticles' => $canViewContent ? Article::where('is_published', false)->count() : 0,
-            'totalLikes' => $canViewContent ? DB::table('likes')->where('likeable_type', 'article')->count() : 0,
+            'totalLikes' => $canViewContent ? $this->articleLikes()->count() : 0,
             'recentComments' => $canViewContent ? Comment::with(['author', 'article'])->latest()->take(10)->get() : collect(),
 
             'newsMonthLabels' => $newsMonthLabels->pluck('label')->all(),
@@ -100,18 +122,13 @@ class Dashboard extends Component
                 ? $newsMonthLabels->map(fn ($m) => (int) Article::whereYear('published_at', $m['year'])->whereMonth('published_at', $m['month'])->sum('views_count'))->all()
                 : [],
             'newsLikesByMonth' => $canViewContent
-                ? $newsMonthLabels->map(fn ($m) => DB::table('likes')->where('likeable_type', 'article')->whereYear('created_at', $m['year'])->whereMonth('created_at', $m['month'])->count())->all()
+                ? $newsMonthLabels->map(fn ($m) => $this->articleLikes()->whereYear('created_at', $m['year'])->whereMonth('created_at', $m['month'])->count())->all()
                 : [],
             'newsRange' => $this->newsRange,
 
             'totalUsers' => $canViewUsers ? User::count() : 0,
-            'activeUsers' => $canViewUsers ? User::where('status', UserStatus::Active)->count() : 0,
-            'blockedUsersList' => $canViewUsers ? User::where('status', UserStatus::Blocked)->with('roles')->take(5)->get() : collect(),
-            'adminUsers' => $canViewUsers ? User::whereHas('roles', fn ($q) => $q->whereIn('name', ['Super Administrador', 'Administrador']))->count() : 0,
 
-            'totalServices' => $canViewServices ? ServiceLink::count() : 0,
             'activeServices' => $canViewServices ? ServiceLink::where('is_active', true)->count() : 0,
-            'inactiveServices' => $canViewServices ? ServiceLink::where('is_active', false)->count() : 0,
         ])->layout('layouts.admin', ['title' => 'Painel']);
     }
 }
