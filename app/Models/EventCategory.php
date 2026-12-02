@@ -5,15 +5,14 @@ namespace App\Models;
 use Database\Factories\EventCategoryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Categoria/tipo rápido de evento: aparece como um chip arrastável na
- * barra lateral do calendário admin (ver EventIndex) — soltar um desses
- * sobre um dia cria um evento com esse nome e cor, sem abrir o formulário
- * primeiro. Independente dos eventos já criados: excluir uma categoria
- * não afeta a cor dos eventos que já copiaram seu hex no momento da
- * criação.
+ * Categoria de evento: aparece como um chip arrastável na barra lateral do
+ * calendário admin (ver EventIndex) — soltar um desses sobre um dia cria um
+ * evento já ligado a ela, com o nome e a cor do chip — e define a cor com
+ * que os eventos dela aparecem (Event::colorHex()), então editar a cor aqui
+ * reflete em todos eles. Excluir a categoria não apaga os eventos: eles
+ * ficam sem categoria e passam a usar a cor própria ou a cor padrão.
  */
 class EventCategory extends Model
 {
@@ -40,10 +39,5 @@ class EventCategory extends Model
     protected static function booted(): void
     {
         static::addGlobalScope(fn ($query) => $query->where('type', 'event'));
-    }
-
-    public function events(): HasMany
-    {
-        return $this->hasMany(Event::class);
     }
 }

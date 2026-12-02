@@ -4,7 +4,12 @@
     soltar um chip arrastado da barra lateral faz o mesmo via quickCreate;
     arrastar um evento já existente pra outro dia reagenda via
     rescheduleEvent (o payload tem "type" pra diferenciar os dois casos).
+    Cada gesto só existe pra quem tem a permissão da ação (criar/editar).
 --}}
+@php
+    $canCreate = auth()->user()->can('events.create');
+    $canUpdate = auth()->user()->can('events.update');
+@endphp
 <div>
     <div class="grid grid-cols-7 text-center text-[11px] font-bold uppercase tracking-wide py-2" style="color: var(--cal-text-muted);">
         @foreach (['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as $label)
@@ -17,10 +22,14 @@
             @foreach ($week as $day)
                 <div
                     wire:key="month-day-{{ $day['date']->format('Y-m-d') }}"
-                    x-on:dragover.prevent
-                    x-on:drop="let data = JSON.parse($event.dataTransfer.getData('application/json')); data.type === 'event' ? $wire.rescheduleEvent(data.eventId, '{{ $day['date']->format('Y-m-d') }}') : $wire.quickCreate(data.categoryId, data.label, '{{ $day['date']->format('Y-m-d') }}')"
-                    x-on:click="$wire.createOnDate('{{ $day['date']->format('Y-m-d') }}')"
-                    class="min-h-24 p-1.5 cursor-pointer transition hover:brightness-[0.98]"
+                    @if ($canCreate || $canUpdate)
+                        x-on:dragover.prevent
+                        x-on:drop="let data = JSON.parse($event.dataTransfer.getData('application/json')); data.type === 'event' ? $wire.rescheduleEvent(data.eventId, '{{ $day['date']->format('Y-m-d') }}') : $wire.quickCreate(data.categoryId, data.label, '{{ $day['date']->format('Y-m-d') }}')"
+                    @endif
+                    @if ($canCreate)
+                        x-on:click="$wire.createOnDate('{{ $day['date']->format('Y-m-d') }}')"
+                    @endif
+                    class="min-h-24 p-1.5 transition hover:brightness-[0.98] {{ $canCreate ? 'cursor-pointer' : '' }}"
                     style="border-right: 1px solid var(--cal-border); border-bottom: 1px solid var(--cal-border); {{ $day['inMonth'] ? '' : 'background-color: var(--cal-bg-soft);' }}"
                 >
                     <span
@@ -32,10 +41,12 @@
                         @foreach ($day['events']->take(2) as $event)
                             <button
                                 type="button"
-                                draggable="true"
-                                x-on:dragstart.stop="$event.dataTransfer.setData('application/json', JSON.stringify({{ Illuminate\Support\Js::from(['type' => 'event', 'eventId' => $event->id]) }}))"
+                                @if ($canUpdate)
+                                    draggable="true"
+                                    x-on:dragstart.stop="$event.dataTransfer.setData('application/json', JSON.stringify({{ Illuminate\Support\Js::from(['type' => 'event', 'eventId' => $event->id]) }}))"
+                                @endif
                                 x-on:click.stop="$wire.viewEvent({{ $event->id }}); window.dispatchEvent(new CustomEvent('open-modal', { detail: 'event-view' }))"
-                                class="block w-full truncate rounded px-1.5 py-0.5 text-[11px] font-semibold text-left cursor-grab"
+                                class="block w-full truncate rounded px-1.5 py-0.5 text-[11px] font-semibold text-left {{ $canUpdate ? 'cursor-grab' : '' }}"
                                 style="background-color: color-mix(in srgb, {{ $event->colorHex() }} 15%, white); color: {{ $event->colorHex() }};"
                             >{{ $event->title }}</button>
                         @endforeach

@@ -2,6 +2,7 @@
 
 use App\Livewire\Admin\Events\EventCategoryForm;
 use App\Livewire\Admin\Events\EventIndex;
+use App\Models\Event;
 use App\Models\EventCategory;
 use Livewire\Livewire;
 
@@ -73,4 +74,24 @@ test('a Defensor cannot delete a category', function () {
     Livewire::test(EventIndex::class)->call('deleteCategory', $category->id)->assertStatus(403);
 
     expect(EventCategory::find($category->id))->not->toBeNull();
+});
+
+test('renders the delete confirmation of a category as a JS-escaped string, so quotes in its name cannot break it', function () {
+    actingAsRole('Administrador');
+    EventCategory::factory()->create(['name' => 'Reuniao d\'Avila "VIP"']);
+
+    $this->get(route('admin.events.index'))
+        ->assertOk()
+        ->assertSee('confirmAction(\'Excluir a categoria \\u0022Reuniao d\\u0027Avila \\u0022VIP\\u0022\\u0022?\'', false);
+});
+
+test('deleting a category keeps its events, which lose the category and fall back to their own color', function () {
+    actingAsRole('Administrador');
+    $category = EventCategory::factory()->create(['color' => '#9333ea']);
+    $event = Event::factory()->create(['event_category_id' => $category->id, 'color' => '#111111']);
+
+    Livewire::test(EventIndex::class)->call('deleteCategory', $category->id);
+
+    expect($event->refresh()->event_category_id)->toBeNull()
+        ->and($event->colorHex())->toBe('#111111');
 });

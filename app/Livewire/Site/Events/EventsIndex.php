@@ -49,7 +49,8 @@ class EventsIndex extends Component
     {
         $firstOfMonth = Carbon::create($this->year, $this->month, 1);
 
-        $monthEvents = Event::where('is_published', true)
+        $monthEvents = Event::with('category')
+            ->where('is_published', true)
             ->whereBetween('starts_at', [
                 $firstOfMonth->copy()->startOfWeek(Carbon::SUNDAY),
                 $firstOfMonth->copy()->endOfMonth()->endOfWeek(Carbon::SATURDAY),
@@ -58,7 +59,8 @@ class EventsIndex extends Component
             ->get()
             ->groupBy(fn (Event $event) => $event->starts_at->format('Y-m-d'));
 
-        $upcomingEvents = Event::where('is_published', true)
+        $upcomingEvents = Event::with('category')
+            ->where('is_published', true)
             ->whereDate('starts_at', '>=', today())
             ->orderBy('starts_at')
             ->limit(6)
@@ -66,7 +68,7 @@ class EventsIndex extends Component
 
         return view('livewire.site.events.events-index', [
             'weeks' => $this->buildWeeks($firstOfMonth, $monthEvents),
-            'monthLabel' => $firstOfMonth->translatedFormat('F \d\e Y'),
+            'monthLabel' => $firstOfMonth->locale('pt_BR')->isoFormat('MMMM [de] YYYY'),
             'upcomingEvents' => $upcomingEvents,
         ]);
     }

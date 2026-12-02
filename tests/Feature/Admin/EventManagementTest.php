@@ -180,6 +180,26 @@ test('quickCreate creates an event linked to the dropped category, with its name
     $component->assertSet('editingEventId', $event->id);
 });
 
+test('renders every day of the month grid with the wire:key that the drag and drop browser test targets', function () {
+    actingAsRole('Administrador');
+    $this->travelTo('2026-03-15 10:00:00');
+    Event::factory()->create(['title' => 'Reunião de Planejamento', 'starts_at' => '2026-03-10 14:30:00']);
+
+    $this->get(route('admin.events.index'))
+        ->assertSee('wire:key="month-day-2026-03-10"', false)
+        ->assertSee('wire:key="month-day-2026-03-20"', false)
+        ->assertSee('Reunião de Planejamento');
+});
+
+test('quickCreate tells the user the event was created', function () {
+    actingAsRole('Administrador');
+    $category = EventCategory::factory()->create();
+
+    Livewire::test(EventIndex::class)
+        ->call('quickCreate', $category->id, 'Reunião', '2026-11-10')
+        ->assertDispatched('toast', title: 'Evento', message: 'Evento criado com sucesso.', variant: 'success');
+});
+
 test('a Defensor cannot quickCreate an event', function () {
     actingAsRole('Defensor');
     $category = EventCategory::factory()->create();
@@ -244,6 +264,49 @@ test('an event attachment with a disallowed file type (e.g. html or svg) is reje
 
     expect(Event::where('title', 'Semana Jurídica')->exists())->toBeFalse();
 });
+
+test('an event attachment that is a script, an executable, an svg or a page disguised with a document extension is rejected', function (string $name, string $mime) {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $category = EventCategory::factory()->create();
+
+    Livewire::test(EventForm::class)
+        ->set('title', 'Anexo Proibido')
+        ->set('startsAt', '2026-11-10T09:00')
+        ->set('categoryId', $category->id)
+        ->set('file', UploadedFile::fake()->create($name, 10, $mime))
+        ->call('save')
+        ->assertHasErrors(['file']);
+
+    expect(Event::where('title', 'Anexo Proibido')->exists())->toBeFalse();
+})->with([
+    'php script' => ['ataque.php', 'application/x-httpd-php'],
+    'windows executable' => ['instalador.exe', 'application/x-msdownload'],
+    'svg image' => ['imagem.svg', 'image/svg+xml'],
+    'html page with a pdf extension' => ['falso.pdf', 'text/html'],
+]);
+
+test('an old Word, Excel or PowerPoint attachment that the server detects as a generic OLE2 file is accepted', function (string $name, string $mime) {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $category = EventCategory::factory()->create();
+
+    Livewire::test(EventForm::class)
+        ->set('title', 'Anexo Antigo')
+        ->set('startsAt', '2026-11-10T09:00')
+        ->set('categoryId', $category->id)
+        ->set('file', UploadedFile::fake()->create($name, 10, $mime))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $event = Event::where('title', 'Anexo Antigo')->first();
+    expect($event->file_path)->toEndWith($name);
+    Storage::disk('public')->assertExists($event->file_path);
+})->with([
+    'doc detected as CDFV2' => ['antigo.doc', 'application/CDFV2'],
+    'xls detected as CDFV2' => ['antigo.xls', 'application/CDFV2'],
+    'ppt detected as an OLE storage' => ['antigo.ppt', 'application/x-ole-storage'],
+]);
 
 test('picking an existing file path that was never offered by the reuse list is forbidden', function () {
     Storage::fake('public');

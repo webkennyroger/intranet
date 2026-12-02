@@ -6,6 +6,7 @@ use App\Livewire\Concerns\BuildsCalendarGrid;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -16,14 +17,18 @@ use Livewire\Component;
 /**
  * Tela admin "Eventos": calendário com visões Ano/Mês/Semana/Dia/Lista,
  * navegação entre períodos, criação rápida arrastando um tipo da barra
- * lateral pro calendário (ou clicando num dia vazio), e edição/exclusão
- * por evento a partir do modal de visualização.
+ * lateral pro calendário (ou clicando num dia vazio), reagendamento
+ * arrastando um evento pra outro dia, e edição/exclusão por evento a partir
+ * do modal de visualização.
  */
 class EventIndex extends Component
 {
     use BuildsCalendarGrid;
 
     private const VIEWS = ['year', 'month', 'week', 'day', 'list'];
+
+    /** Regra das datas que o calendário envia às ações: sempre no formato do cursor. */
+    private const DATE_RULE = 'required|date_format:Y-m-d';
 
     #[Url]
     public string $calendarView = 'month';
@@ -41,9 +46,11 @@ class EventIndex extends Component
 
     public function mount(): void
     {
-        if ($this->cursor === '') {
-            $this->cursor = now()->format('Y-m-d');
+        if (! in_array($this->calendarView, self::VIEWS, true)) {
+            $this->calendarView = 'month';
         }
+
+        $this->cursor = $this->cursorDate()->format('Y-m-d');
     }
 
     #[On('event-saved')]
@@ -63,6 +70,8 @@ class EventIndex extends Component
 
     public function editCategory(int $categoryId): void
     {
+        abort_unless(auth()->user()->can('events.update'), 403);
+
         $this->editingCategoryId = $categoryId;
     }
 
@@ -94,7 +103,7 @@ class EventIndex extends Component
 
     public function goToMonth(string $date): void
     {
-        validator(['date' => $date], ['date' => 'required|date'])->validate();
+        validator(['date' => $date], ['date' => self::DATE_RULE])->validate();
 
         $this->cursor = $date;
         $this->calendarView = 'month';
@@ -102,26 +111,32 @@ class EventIndex extends Component
 
     public function previous(): void
     {
+        $date = $this->cursorDate();
+
         $this->cursor = match ($this->calendarView) {
-            'year' => Carbon::parse($this->cursor)->subYear()->format('Y-m-d'),
-            'week' => Carbon::parse($this->cursor)->subWeek()->format('Y-m-d'),
-            'day' => Carbon::parse($this->cursor)->subDay()->format('Y-m-d'),
-            default => Carbon::parse($this->cursor)->subMonth()->format('Y-m-d'),
+            'year' => $date->subYearNoOverflow()->format('Y-m-d'),
+            'week' => $date->subWeek()->format('Y-m-d'),
+            'day' => $date->subDay()->format('Y-m-d'),
+            default => $date->subMonthNoOverflow()->format('Y-m-d'),
         };
     }
 
     public function next(): void
     {
+        $date = $this->cursorDate();
+
         $this->cursor = match ($this->calendarView) {
-            'year' => Carbon::parse($this->cursor)->addYear()->format('Y-m-d'),
-            'week' => Carbon::parse($this->cursor)->addWeek()->format('Y-m-d'),
-            'day' => Carbon::parse($this->cursor)->addDay()->format('Y-m-d'),
-            default => Carbon::parse($this->cursor)->addMonth()->format('Y-m-d'),
+            'year' => $date->addYearNoOverflow()->format('Y-m-d'),
+            'week' => $date->addWeek()->format('Y-m-d'),
+            'day' => $date->addDay()->format('Y-m-d'),
+            default => $date->addMonthNoOverflow()->format('Y-m-d'),
         };
     }
 
     public function edit(int $eventId): void
     {
+        abort_unless(auth()->user()->can('events.update'), 403);
+
         $this->editingEventId = $eventId;
         $this->prefillStartsAt = null;
     }
@@ -137,14 +152,11 @@ class EventIndex extends Component
         $this->selectedEventId = $eventId;
     }
 
-    public function closeView(): void
-    {
-        $this->selectedEventId = null;
-    }
-
     public function createOnDate(string $date): void
     {
-        validator(['date' => $date], ['date' => 'required|date'])->validate();
+        abort_unless(auth()->user()->can('events.create'), 403);
+
+        validator(['date' => $date], ['date' => self::DATE_RULE])->validate();
 
         $this->editingEventId = null;
         $this->prefillStartsAt = $date;
@@ -160,7 +172,7 @@ class EventIndex extends Component
             [
                 'categoryId' => 'required|exists:categories,id,type,event',
                 'label' => 'required|string|max:255',
-                'date' => 'required|date',
+                'date' => self::DATE_RULE,
             ]
         )->validate();
 
@@ -177,6 +189,7 @@ class EventIndex extends Component
         $this->editingEventId = $event->id;
         $this->prefillStartsAt = null;
         $this->dispatch('open-modal', 'event-form');
+        $this->dispatch('toast', title: 'Evento', message: 'Evento criado com sucesso.', variant: 'success');
     }
 
     /**
@@ -187,7 +200,7 @@ class EventIndex extends Component
     {
         abort_unless(auth()->user()->can('events.update'), 403);
 
-        validator(['date' => $date], ['date' => 'required|date'])->validate();
+        validator(['date' => $date], ['date' => self::DATE_RULE])->validate();
 
         $event = Event::findOrFail($eventId);
         $newStartsAt = Carbon::parse($date)->setTime(
@@ -219,9 +232,25 @@ class EventIndex extends Component
         $event = Event::findOrFail($eventId);
         $event->delete();
         ActivityLogger::deleted($event);
+        StoredFiles::deleteIfUnreferenced($event->cover_image);
+        StoredFiles::deleteIfUnreferenced($event->file_path);
         $this->selectedEventId = null;
         $this->dispatch('close-modal', 'event-view');
         $this->dispatch('toast', title: 'Evento', message: 'Evento excluído com sucesso.', variant: 'danger');
+    }
+
+    /**
+     * Data do cursor. Um valor que não seja uma data "Y-m-d" de verdade (URL
+     * editada à mão, requisição adulterada) vale "hoje" em vez de derrubar a
+     * tela: é por isso que nada aqui usa Carbon::parse() direto no cursor.
+     */
+    private function cursorDate(): Carbon
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $this->cursor, $parts) && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            return Carbon::create((int) $parts[1], (int) $parts[2], (int) $parts[3]);
+        }
+
+        return today();
     }
 
     #[Computed]
@@ -254,13 +283,13 @@ class EventIndex extends Component
     #[Computed]
     public function periodLabel(): string
     {
-        $date = Carbon::parse($this->cursor);
+        $date = $this->cursorDate();
 
         return match ($this->calendarView) {
-            'year' => $date->format('Y'),
-            'week' => $date->copy()->startOfWeek(Carbon::SUNDAY)->translatedFormat('d \d\e M').' – '.$date->copy()->endOfWeek(Carbon::SATURDAY)->translatedFormat('d \d\e M \d\e Y'),
-            'day' => $date->translatedFormat('d \d\e F \d\e Y'),
-            default => $date->translatedFormat('F \d\e Y'),
+            'year' => $date->locale('pt_BR')->isoFormat('YYYY'),
+            'week' => $date->copy()->startOfWeek(Carbon::SUNDAY)->locale('pt_BR')->isoFormat('DD [de] MMM').' – '.$date->copy()->endOfWeek(Carbon::SATURDAY)->locale('pt_BR')->isoFormat('DD [de] MMM [de] YYYY'),
+            'day' => $date->locale('pt_BR')->isoFormat('DD [de] MMMM [de] YYYY'),
+            default => $date->locale('pt_BR')->isoFormat('MMMM [de] YYYY'),
         };
     }
 
@@ -270,7 +299,7 @@ class EventIndex extends Component
     #[Computed]
     public function monthWeeks(): Collection
     {
-        $firstOfMonth = Carbon::parse($this->cursor)->startOfMonth();
+        $firstOfMonth = $this->cursorDate()->startOfMonth();
 
         $events = Event::with('category')->whereBetween('starts_at', [
             $firstOfMonth->copy()->startOfWeek(Carbon::SUNDAY),
@@ -290,7 +319,7 @@ class EventIndex extends Component
     #[Computed]
     public function yearMonths(): Collection
     {
-        $year = (int) Carbon::parse($this->cursor)->format('Y');
+        $year = $this->cursorDate()->year;
 
         $events = Event::with('category')->whereBetween('starts_at', [
             Carbon::create($year, 1, 1)->startOfWeek(Carbon::SUNDAY),
@@ -301,7 +330,7 @@ class EventIndex extends Component
             $firstOfMonth = Carbon::create($year, $month, 1);
 
             return [
-                'label' => $firstOfMonth->translatedFormat('F'),
+                'label' => $firstOfMonth->locale('pt_BR')->isoFormat('MMMM'),
                 'weeks' => $this->buildWeeks($firstOfMonth, $events),
             ];
         });
@@ -313,7 +342,7 @@ class EventIndex extends Component
     #[Computed]
     public function weekDays(): Collection
     {
-        $startOfWeek = Carbon::parse($this->cursor)->startOfWeek(Carbon::SUNDAY);
+        $startOfWeek = $this->cursorDate()->startOfWeek(Carbon::SUNDAY);
         $endOfWeek = $startOfWeek->copy()->endOfWeek(Carbon::SATURDAY);
 
         $events = Event::with('category')->whereBetween('starts_at', [$startOfWeek, $endOfWeek])->orderBy('starts_at')->get();
@@ -335,7 +364,7 @@ class EventIndex extends Component
     #[Computed]
     public function dayEvents(): Collection
     {
-        return Event::with('category')->whereDate('starts_at', Carbon::parse($this->cursor))->orderBy('starts_at')->get();
+        return Event::with('category')->whereDate('starts_at', $this->cursorDate())->orderBy('starts_at')->get();
     }
 
     /**
@@ -344,7 +373,7 @@ class EventIndex extends Component
     #[Computed]
     public function listGroups(): Collection
     {
-        $firstOfMonth = Carbon::parse($this->cursor)->startOfMonth();
+        $firstOfMonth = $this->cursorDate()->startOfMonth();
 
         return Event::with('category')->whereBetween('starts_at', [$firstOfMonth, $firstOfMonth->copy()->endOfMonth()])
             ->orderBy('starts_at')

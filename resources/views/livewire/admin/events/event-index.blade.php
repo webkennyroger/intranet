@@ -62,7 +62,7 @@
                                 @can('events.delete')
                                     <button
                                         type="button"
-                                        @click="confirmAction('Excluir a categoria \'{{ $category->name }}\'?', () => $wire.deleteCategory({{ $category->id }}))"
+                                        @click="confirmAction({{ Illuminate\Support\Js::from('Excluir a categoria "'.$category->name.'"?') }}, () => $wire.deleteCategory({{ $category->id }}))"
                                         class="w-6 h-6 rounded flex items-center justify-center hover:brightness-95"
                                         style="background-color: #ffffff;"
                                     ><i class="fa-solid fa-trash text-[10px]"></i></button>
@@ -101,7 +101,7 @@
                             >
                                 <div class="flex items-center gap-1.5 text-[11px] font-semibold" style="color: {{ $event->colorHex() }};">
                                     <span class="w-1.5 h-1.5 rounded-full" style="background-color: {{ $event->colorHex() }};"></span>
-                                    {{ $event->starts_at->translatedFormat('d \d\e F \d\e Y') }}
+                                    {{ $event->starts_at->locale('pt_BR')->isoFormat('DD [de] MMMM [de] YYYY') }}
                                 </div>
                                 <p class="text-sm font-bold mt-0.5 truncate" style="color: var(--cal-text);">{{ $event->title }}</p>
                             </button>
@@ -162,68 +162,71 @@
         </div>
     </div>
 
-    {{-- Modal: formulário de criar/editar evento --}}
-    <div
-        x-data="{ open: false }"
-        x-on:open-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-form' && (open = true)"
-        x-on:close-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-form' && (open = false)"
-        x-on:keydown.escape.window="open = false"
-        x-show="open"
-        x-cloak
-        class="fixed inset-0 z-50 overflow-y-auto"
-        aria-modal="true"
-    >
-        <div x-show="open" x-transition.opacity class="fixed inset-0" style="background-color: rgba(0,0,0,.5);" @click="open = false"></div>
+    {{-- Os modais de formulário só existem pra quem pode criar ou editar: quem só visualiza nem monta os componentes. --}}
+    @canany(['events.create', 'events.update'])
+        {{-- Modal: formulário de criar/editar evento --}}
+        <div
+            x-data="{ open: false }"
+            x-on:open-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-form' && (open = true)"
+            x-on:close-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-form' && (open = false)"
+            x-on:keydown.escape.window="open = false"
+            x-show="open"
+            x-cloak
+            class="fixed inset-0 z-50 overflow-y-auto"
+            aria-modal="true"
+        >
+            <div x-show="open" x-transition.opacity class="fixed inset-0" style="background-color: rgba(0,0,0,.5);" @click="open = false"></div>
 
-        <div class="relative flex min-h-full items-center justify-center p-4">
-            <div x-show="open" x-transition class="w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden" style="background-color: #ffffff;">
-                <div class="px-6 py-4 flex items-center justify-between" style="background-color: var(--cal-primary);">
-                    <p class="font-bold text-white">{{ $this->editingEvent ? 'Editar evento' : 'Novo evento' }}</p>
-                    <button @click="open = false" class="text-white/80 hover:text-white">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-                <div class="px-6 py-5">
-                    <livewire:admin.events.event-form
-                        :event="$this->editingEvent"
-                        :prefillDate="$this->prefillStartsAt"
-                        :key="'event-form-'.($this->editingEventId ?? 'new').'-'.($this->prefillStartsAt ?? '')"
-                    />
+            <div class="relative flex min-h-full items-center justify-center p-4">
+                <div x-show="open" x-transition class="w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden" style="background-color: #ffffff;">
+                    <div class="px-6 py-4 flex items-center justify-between" style="background-color: var(--cal-primary);">
+                        <p class="font-bold text-white">{{ $this->editingEvent ? 'Editar evento' : 'Novo evento' }}</p>
+                        <button @click="open = false" class="text-white/80 hover:text-white">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="px-6 py-5">
+                        <livewire:admin.events.event-form
+                            :event="$this->editingEvent"
+                            :prefillDate="$this->prefillStartsAt"
+                            :key="'event-form-'.($this->editingEventId ?? 'new').'-'.($this->prefillStartsAt ?? '')"
+                        />
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
 
-    {{-- Modal: criar/editar categoria --}}
-    <div
-        x-data="{ open: false }"
-        x-on:open-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-category-form' && (open = true)"
-        x-on:close-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-category-form' && (open = false)"
-        x-on:keydown.escape.window="open = false"
-        x-show="open"
-        x-cloak
-        class="fixed inset-0 z-50 overflow-y-auto"
-        aria-modal="true"
-    >
-        <div x-show="open" x-transition.opacity class="fixed inset-0" style="background-color: rgba(0,0,0,.5);" @click="open = false"></div>
+        {{-- Modal: criar/editar categoria --}}
+        <div
+            x-data="{ open: false }"
+            x-on:open-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-category-form' && (open = true)"
+            x-on:close-modal.window="(Array.isArray($event.detail) ? $event.detail[0] : $event.detail) === 'event-category-form' && (open = false)"
+            x-on:keydown.escape.window="open = false"
+            x-show="open"
+            x-cloak
+            class="fixed inset-0 z-50 overflow-y-auto"
+            aria-modal="true"
+        >
+            <div x-show="open" x-transition.opacity class="fixed inset-0" style="background-color: rgba(0,0,0,.5);" @click="open = false"></div>
 
-        <div class="relative flex min-h-full items-center justify-center p-4">
-            <div x-show="open" x-transition class="w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden" style="background-color: #ffffff;">
-                <div class="px-6 py-4 flex items-center justify-between" style="background-color: var(--cal-primary);">
-                    <p class="font-bold text-white">{{ $this->editingCategory ? 'Editar categoria' : 'Nova categoria' }}</p>
-                    <button @click="open = false" class="text-white/80 hover:text-white">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-                <div class="px-6 py-5">
-                    <livewire:admin.events.event-category-form
-                        :category="$this->editingCategory"
-                        :key="'event-category-form-'.($this->editingCategoryId ?? 'new')"
-                    />
+            <div class="relative flex min-h-full items-center justify-center p-4">
+                <div x-show="open" x-transition class="w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden" style="background-color: #ffffff;">
+                    <div class="px-6 py-4 flex items-center justify-between" style="background-color: var(--cal-primary);">
+                        <p class="font-bold text-white">{{ $this->editingCategory ? 'Editar categoria' : 'Nova categoria' }}</p>
+                        <button @click="open = false" class="text-white/80 hover:text-white">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="px-6 py-5">
+                        <livewire:admin.events.event-category-form
+                            :category="$this->editingCategory"
+                            :key="'event-category-form-'.($this->editingCategoryId ?? 'new')"
+                        />
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    @endcanany
 
     {{-- Modal: visualização de um evento --}}
     <div
@@ -255,7 +258,7 @@
 
                         <div class="flex items-center gap-2 text-sm" style="color: var(--cal-text);">
                             <i class="fa-regular fa-clock" style="color: var(--cal-text-muted);"></i>
-                            {{ $viewed->starts_at->translatedFormat('d \d\e F \d\e Y') }} · {{ $viewed->starts_at->format('H:i') }}@if ($viewed->ends_at) às {{ $viewed->ends_at->format('H:i') }} @endif
+                            {{ $viewed->starts_at->locale('pt_BR')->isoFormat('DD [de] MMMM [de] YYYY · HH:mm') }}@if ($viewed->ends_at) às {{ $viewed->ends_at->locale('pt_BR')->isoFormat('HH:mm') }} @endif
                         </div>
 
                         @if ($viewed->location)
@@ -269,10 +272,10 @@
                             <p class="text-sm leading-relaxed" style="color: var(--cal-text-muted);">{{ $viewed->description }}</p>
                         @endif
 
-                        @if ($viewed->link || $viewed->file_path)
+                        @if ($viewed->safeLink() || $viewed->file_path)
                             <div class="flex flex-wrap items-center gap-2 pt-2">
-                                @if ($viewed->link)
-                                    <a href="{{ $viewed->link }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-white" style="background-color: {{ $viewed->colorHex() }};">
+                                @if ($viewed->safeLink())
+                                    <a href="{{ $viewed->safeLink() }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-white" style="background-color: {{ $viewed->colorHex() }};">
                                         <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir link
                                     </a>
                                 @endif

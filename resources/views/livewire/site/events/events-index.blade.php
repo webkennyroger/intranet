@@ -86,7 +86,7 @@
                         style="background-color: var(--bg-elevated); border-left: 3px solid {{ $event->colorHex() }};"
                     >
                         <div class="flex items-center gap-1.5 text-[11px] font-bold" style="color: {{ $event->colorHex() }};">
-                            {{ $event->starts_at->translatedFormat('d \d\e M') }} · {{ $event->starts_at->format('H:i') }}
+                            {{ $event->starts_at->locale('pt_BR')->isoFormat('DD [de] MMM · HH:mm') }}
                         </div>
                         <p class="text-sm font-bold mt-0.5 truncate" style="color: var(--text-primary);">{{ $event->title }}</p>
                     </button>
@@ -126,7 +126,7 @@
                     <div class="min-w-0">
                         <p class="text-xs" style="color: var(--text-muted);">Data e horário</p>
                         <p class="text-sm font-bold" style="color: var(--text-primary);">
-                            {{ $event->starts_at->translatedFormat('d \d\e F') }} · {{ $event->starts_at->format('H:i') }}@if ($event->ends_at) às {{ $event->ends_at->format('H:i') }} @endif
+                            {{ $event->starts_at->locale('pt_BR')->isoFormat('DD [de] MMMM · HH:mm') }}@if ($event->ends_at) às {{ $event->ends_at->locale('pt_BR')->isoFormat('HH:mm') }} @endif
                         </p>
                     </div>
                 </div>
@@ -147,10 +147,10 @@
                 <p class="text-sm leading-relaxed mt-4" style="color: var(--text-secondary);">{{ $event->description }}</p>
             @endif
 
-            @if ($event->link || $event->file_path)
+            @if ($event->safeLink() || $event->file_path)
                 <div class="flex flex-wrap items-center gap-3 mt-4 pt-4 border-t" style="border-color: var(--border-color);">
-                    @if ($event->link)
-                        <a href="{{ $event->link }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-white transition hover:-translate-y-0.5 hover:shadow-md" style="background-color: {{ $event->colorHex() }};">
+                    @if ($event->safeLink())
+                        <a href="{{ $event->safeLink() }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-white transition hover:-translate-y-0.5 hover:shadow-md" style="background-color: {{ $event->colorHex() }};">
                             <i class="fa-solid fa-pen-to-square"></i> Realizar Inscrição
                         </a>
                     @endif

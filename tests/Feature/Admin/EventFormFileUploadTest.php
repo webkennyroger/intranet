@@ -39,3 +39,77 @@ test('cover image and file persist and reload on edit', function () {
     $reopened->assertSet('existingCoverImage', $event->cover_image)
         ->assertSet('existingFilePath', $event->file_path);
 });
+
+test('choosing a cover image that cannot be previewed does not break the form and shows the validation message', function (string $name, string $mime) {
+    actingAsRole('Administrador');
+
+    Livewire::test(EventForm::class)
+        ->set('coverImage', UploadedFile::fake()->create($name, 10, $mime))
+        ->assertHasErrors(['coverImage'])
+        ->assertSet('coverImage', null)
+        ->assertSee('O campo imagem de capa');
+})->with([
+    'heic photo' => ['capa.heic', 'image/heic'],
+    'avif image' => ['capa.avif', 'image/avif'],
+    'pdf document' => ['capa.pdf', 'application/pdf'],
+    'html page' => ['capa.html', 'text/html'],
+    'svg image' => ['capa.svg', 'image/svg+xml'],
+]);
+
+test('a cover image refused when it is chosen is discarded, so saving the event afterwards stores no cover', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $category = EventCategory::factory()->create();
+
+    Livewire::test(EventForm::class)
+        ->set('coverImage', UploadedFile::fake()->create('capa.heic', 10, 'image/heic'))
+        ->set('title', 'Evento Sem Capa')
+        ->set('startsAt', '2026-10-20T09:00')
+        ->set('categoryId', $category->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Event::where('title', 'Evento Sem Capa')->value('cover_image'))->toBeNull();
+});
+
+test('previews a valid cover image as soon as it is chosen', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(EventForm::class)
+        ->set('coverImage', UploadedFile::fake()->image('capa.jpg', 800, 400))
+        ->assertHasNoErrors()
+        ->assertSee('Pré-visualização');
+});
+
+test('forbids choosing a cover image without the permission to save the event', function () {
+    actingAsRole('Defensor');
+
+    Livewire::test(EventForm::class)
+        ->set('coverImage', UploadedFile::fake()->image('capa.jpg', 800, 400))
+        ->assertForbidden();
+});
+
+test('names the fields of the event form in Portuguese in the validation messages', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(EventForm::class)
+        ->call('save')
+        ->assertSee('O campo título é obrigatório.')
+        ->assertSee('O campo data de início é obrigatório.')
+        ->assertSee('O campo categoria é obrigatório.');
+});
+
+test('shows the validation message of a refused attachment under the field even though its file name is displayed', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $category = EventCategory::factory()->create();
+
+    Livewire::test(EventForm::class)
+        ->set('title', 'Anexo Proibido')
+        ->set('startsAt', '2026-10-20T09:00')
+        ->set('categoryId', $category->id)
+        ->set('file', UploadedFile::fake()->create('instalador.exe', 10, 'application/x-msdownload'))
+        ->call('save')
+        ->assertHasErrors(['file'])
+        ->assertSee('O campo arquivo anexo');
+});

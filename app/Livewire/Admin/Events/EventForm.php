@@ -7,23 +7,38 @@ use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\Media;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use App\Services\UploadRules;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
- * Formulário admin de criação/edição de eventos da agenda (título, local,
- * imagem de capa e datas de início/fim). Imagem de capa e arquivo anexo
- * podem ser um upload novo ou um já existente na Biblioteca de Mídia
- * (evita duplicar) — mesmo padrão usado em Documentos.
+ * Formulário admin de criação/edição de eventos da agenda (título, descrição,
+ * local, link, categoria, imagem de capa, arquivo anexo e datas de início/fim).
+ * Imagem de capa e arquivo anexo podem ser um upload novo ou um já existente
+ * na Biblioteca de Mídia (evita duplicar) — mesmo padrão usado em Documentos.
+ * Trocar ou remover um deles apaga o arquivo antigo do disco, a menos que
+ * outro registro ainda o use (ver StoredFiles).
  */
 class EventForm extends Component
 {
     use WithFileUploads;
+
+    /** Teto de cada upload, em KB: abaixo do teto de 64 MB do Livewire e do servidor. */
+    private const COVER_IMAGE_MAX_KB = 20480;
+
+    private const FILE_MAX_KB = 51200;
+
+    private const COVER_IMAGE_RULES = 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:'.self::COVER_IMAGE_MAX_KB;
+
+    /** Extensões aceitas no anexo; a imagem de capa tem a própria regra, só de imagem. */
+    private const FILE_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx', 'zip', 'rar', '7z', 'mp4', 'mov', 'avi', 'webm', 'jpg', 'jpeg', 'png', 'webp', 'gif'];
 
     public ?Event $event = null;
 
@@ -82,6 +97,24 @@ class EventForm extends Component
         }
     }
 
+    /**
+     * Valida a capa assim que é escolhida e descarta a recusada (ex.: HEIC,
+     * PDF, HTML): o Livewire só gera prévia de alguns tipos de imagem, e a
+     * prévia de qualquer outro arquivo derrubaria o formulário inteiro.
+     */
+    public function updatedCoverImage(): void
+    {
+        abort_unless(auth()->user()->can($this->event ? 'events.update' : 'events.create'), 403);
+
+        try {
+            $this->validateOnly('coverImage', ['coverImage' => self::COVER_IMAGE_RULES]);
+        } catch (ValidationException $exception) {
+            $this->coverImage = null;
+
+            throw $exception;
+        }
+    }
+
     public function pickExistingCoverImage(string $path): void
     {
         $this->existingCoverImage = $path;
@@ -114,12 +147,12 @@ class EventForm extends Component
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
             'location' => 'nullable|string|max:255',
-            'link' => 'nullable|url|max:2048',
+            'link' => 'nullable|url:http,https|max:2048',
             'startsAt' => 'required|date',
             'endsAt' => 'nullable|date|after_or_equal:startsAt',
             'categoryId' => 'required|exists:categories,id,type,event',
-            'coverImage' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:20480',
-            'file' => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,csv,ppt,pptx,zip,rar,7z,mp4,mov,avi,webm,jpg,jpeg,png,webp,gif|max:51200',
+            'coverImage' => self::COVER_IMAGE_RULES,
+            'file' => ['nullable', 'file', ...UploadRules::types(self::FILE_EXTENSIONS), 'max:'.self::FILE_MAX_KB],
         ]);
 
         // As duas listas de "arquivo já existente" (capa/anexo) são
@@ -155,11 +188,17 @@ class EventForm extends Component
         ];
 
         if ($this->event) {
+            // Os caminhos antigos vêm do model (banco), nunca de existing*: essas propriedades o cliente controla.
+            $oldCoverImage = $this->event->cover_image;
+            $oldFilePath = $this->event->file_path;
+
             $changes = ActivityLogger::diff($this->event, $data);
             $this->event->update($data);
             if ($changes !== []) {
                 ActivityLogger::updated($this->event, $changes);
             }
+            StoredFiles::replace($oldCoverImage, $data['cover_image']);
+            StoredFiles::replace($oldFilePath, $data['file_path']);
             $this->dispatch('toast', title: 'Evento', message: 'Evento atualizado com sucesso.', variant: 'success');
         } else {
             $data['order'] = (Event::max('order') ?? 0) + 1;
@@ -174,6 +213,23 @@ class EventForm extends Component
             'coverImage', 'existingCoverImage', 'useExistingCoverImage', 'existingCoverImageSearch',
             'file', 'existingFilePath', 'useExistingFile', 'existingFileSearch',
         ]);
+    }
+
+    /**
+     * Nomes em português dos campos nas mensagens de validação.
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'location' => 'local',
+            'startsAt' => 'data de início',
+            'endsAt' => 'data de término',
+            'categoryId' => 'categoria',
+            'coverImage' => 'imagem de capa',
+            'file' => 'arquivo anexo',
+        ];
     }
 
     /**
@@ -264,6 +320,8 @@ class EventForm extends Component
             'categories' => EventCategory::orderBy('order')->get(),
             'existingCoverImageOptions' => $this->existingCoverImageOptions,
             'existingFileOptions' => $this->existingFileOptions,
+            'coverImageMaxMb' => self::COVER_IMAGE_MAX_KB / 1024,
+            'fileMaxMb' => self::FILE_MAX_KB / 1024,
         ]);
     }
 }

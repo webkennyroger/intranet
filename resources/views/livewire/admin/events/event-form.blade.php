@@ -1,8 +1,10 @@
 {{--
     Formulário de evento (admin), aberto em modal.
     Cadastra/edita título, descrição, local, link externo (transmissão ou
-    inscrição), arquivo anexo (qualquer tipo, ex. programação em PDF),
-    imagem de capa e datas de início/término.
+    inscrição), arquivo anexo (PDF, Office, compactado, vídeo ou imagem),
+    imagem de capa e datas de início/término. Os tetos de tamanho mostrados
+    nas áreas de envio vêm do próprio componente ($coverImageMaxMb e
+    $fileMaxMb), os mesmos das regras de validação.
 --}}
 <form wire:submit="save" class="space-y-4">
     <x-ui.input wire:model="title" label="Título" />
@@ -72,9 +74,9 @@
                     @endforelse
                 </div>
             @else
-                <x-ui.file-upload wire:model="file" compact />
-                @error('file') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
+                <x-ui.file-upload wire:model="file" compact :hint="'máx. '.$fileMaxMb.' MB'" />
             @endif
+            @error('file') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
         </div>
 
         <!-- Imagem de capa: já existente (evento ou mídia) ou upload novo. Mesmo padrão do arquivo
@@ -92,7 +94,9 @@
             </div>
 
             @if ($coverImage)
-                <img src="{{ $coverImage->temporaryUrl() }}" class="w-full h-40 object-cover rounded-xl" alt="Pré-visualização" />
+                @if ($coverImage->isPreviewable())
+                    <img src="{{ $coverImage->temporaryUrl() }}" class="w-full h-40 object-cover rounded-xl" alt="Pré-visualização" />
+                @endif
                 <button type="button" wire:click="removeCoverImage" class="text-xs font-semibold text-red-600 hover:underline">Remover imagem</button>
             @elseif ($existingCoverImage)
                 <img src="{{ \Illuminate\Support\Facades\Storage::url($existingCoverImage) }}" class="w-full h-40 object-cover rounded-xl" alt="Imagem atual" />
@@ -110,9 +114,9 @@
                     @endforelse
                 </div>
             @else
-                <x-ui.file-upload wire:model="coverImage" accept="image/*" compact />
-                @error('coverImage') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
+                <x-ui.file-upload wire:model="coverImage" accept="image/*" compact :hint="'máx. '.$coverImageMaxMb.' MB'" />
             @endif
+            @error('coverImage') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
         </div>
     </div>
 

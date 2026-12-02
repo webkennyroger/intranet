@@ -1,6 +1,7 @@
 {{--
     Visão Dia: mesma grade de horas (0h-23h) da visão Semana, só com
-    uma coluna (o dia do cursor atual).
+    uma coluna (o dia do cursor atual). Soltar um chip da barra lateral
+    cria um evento no dia (só com permissão de criar).
 --}}
 <div class="overflow-y-auto" style="max-height: 34rem;" x-init="$el.scrollTop = 320">
     <div class="grid" style="grid-template-columns: 56px 1fr;">
@@ -11,8 +12,10 @@
 
             <div
                 wire:key="day-hour-{{ $hour }}"
-                x-on:dragover.prevent
-                x-on:drop="let data = JSON.parse($event.dataTransfer.getData('application/json')); $wire.quickCreate(data.categoryId, data.label, '{{ $this->cursor }}')"
+                @can('events.create')
+                    x-on:dragover.prevent
+                    x-on:drop="let data = JSON.parse($event.dataTransfer.getData('application/json')); $wire.quickCreate(data.categoryId, data.label, @js($this->cursor))"
+                @endcan
                 class="px-2 py-1"
                 style="border-bottom: 1px solid var(--cal-border); border-left: 1px solid var(--cal-border); min-height: 2.5rem;"
             >
@@ -22,7 +25,7 @@
                         x-on:click="$wire.viewEvent({{ $event->id }}); window.dispatchEvent(new CustomEvent('open-modal', { detail: 'event-view' }))"
                         class="block w-full truncate rounded px-2 py-1 text-xs font-semibold text-left mb-1"
                         style="background-color: color-mix(in srgb, {{ $event->colorHex() }} 18%, white); color: {{ $event->colorHex() }};"
-                    >{{ $event->starts_at->format('H:i') }} — {{ $event->title }}</button>
+                    >{{ $event->starts_at->locale('pt_BR')->isoFormat('HH:mm') }} — {{ $event->title }}</button>
                 @endforeach
             </div>
         @endforeach
