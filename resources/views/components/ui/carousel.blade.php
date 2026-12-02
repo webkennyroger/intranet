@@ -1,8 +1,14 @@
 {{--
     Carrossel de imagens com autoplay opcional, setas de navegação e
     indicadores (dots). Aceita uma lista "items" (image/caption) ou um
-    slot customizado. Componente genérico do kit de UI, ainda não usado em
-    nenhuma tela deste projeto.
+    slot customizado, cujos filhos diretos são os slides (usado na Início:
+    Últimas Notícias, Agenda & Eventos e Galeria Multimídia).
+    O slide visível é o do estado "active" do Alpine; os demais ficam com a
+    classe "hidden", aplicada direto no DOM. Como o Livewire, ao re-renderizar a
+    página (ex.: curtir um item da Início), restaura o atributo class de cada
+    slide no morph — o que faria TODOS aparecerem —, um MutationObserver
+    reaplica o slide ativo na hora (antes de o navegador pintar), e também
+    cobre slides adicionados ou removidos pelo morph.
 --}}
 @props([
     'items' => [],
@@ -21,10 +27,20 @@
         count: 0,
         navTop: 0,
         timer: null,
+        observer: null,
         init() {
-            this.count = this.$refs.track.children.length
             this.update()
             this.play()
+            this.observer = new MutationObserver((records) => {
+                if (records.some((record) => record.target === this.$refs.track || record.target.parentNode === this.$refs.track)) {
+                    this.update()
+                }
+            })
+            this.observer.observe(this.$refs.track, { childList: true, attributes: true, attributeFilter: ['class'], subtree: true })
+        },
+        destroy() {
+            this.stop()
+            this.observer?.disconnect()
         },
         play() {
             @if($autoplay)
@@ -39,7 +55,12 @@
             }
         },
         update() {
-            Array.from(this.$refs.track.children).forEach((el, i) => {
+            const slides = Array.from(this.$refs.track.children)
+            this.count = slides.length
+            if (this.active >= this.count) {
+                this.active = 0
+            }
+            slides.forEach((el, i) => {
                 el.classList.toggle('hidden', i !== this.active)
             })
             this.measureNavTop()
@@ -98,7 +119,7 @@
         <button
             type="button"
             @click="prev()"
-            aria-label="Anterior"
+            aria-label="Slide anterior"
             class="absolute z-20 left-2 -translate-y-1/2 rounded-full p-2 shadow-lg transition-opacity hover:opacity-80"
             :style="`top: ${navTop}px; background-color: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-color);`"
         >
@@ -110,7 +131,7 @@
         <button
             type="button"
             @click="next()"
-            aria-label="Próximo"
+            aria-label="Próximo slide"
             class="absolute z-20 right-2 -translate-y-1/2 rounded-full p-2 shadow-lg transition-opacity hover:opacity-80"
             :style="`top: ${navTop}px; background-color: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-color);`"
         >
@@ -126,7 +147,8 @@
                 <button
                     type="button"
                     @click="goto(i - 1)"
-                    aria-label="Ir para o slide"
+                    :aria-label="`Ir para o slide ${i}`"
+                    :aria-current="active === (i - 1) ? 'true' : null"
                     class="h-2 w-2 rounded-full transition-all duration-200"
                     :class="active === (i - 1) ? 'w-4 bg-emerald-500' : ''"
                     :style="active === (i - 1) ? '' : 'background-color: var(--border-color);'"

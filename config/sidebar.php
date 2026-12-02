@@ -8,6 +8,12 @@
  * null, pois este menu não restringe por permissão) — mas organizada em
  * grupos (GERAL, CONTEÚDO, GESTÃO, OUTROS) para o usuário final, em vez dos
  * grupos administrativos do menu de admin.
+ *
+ * O item fica destacado na própria rota e nas rotas filhas dela: por padrão
+ * "x.index" vale para "x.*" (ex.: "mural.index" também destaca "mural.show" e
+ * "mural.tag"); uma rota que não termina em ".index" só vale para ela mesma.
+ * O campo opcional 'match' => ['padrao.*', ...] substitui essa regra quando ela
+ * não serve, listando os padrões de nome de rota (aceitam "*") que destacam o item.
  */
 return [
     [

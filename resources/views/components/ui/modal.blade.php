@@ -5,6 +5,11 @@
     { detail: 'nome-do-modal' }))` para abrir e o mesmo com "close-modal" para
     fechar — o "name" da prop precisa casar com o "detail" enviado. Também fecha
     com Esc ou clique no backdrop.
+    Acessibilidade: o painel é um role="dialog" com aria-modal, nomeado pelo slot
+    "header" quando ele existe. Ao abrir, o foco entra no painel e fica preso nele
+    (x-trap, do plugin de foco já embutido no Alpine do Livewire — um campo com
+    "autofocus" no corpo recebe o foco inicial); ao fechar, volta ao elemento que
+    abriu o modal.
 --}}
 @props([
     'name' => 'modal',
@@ -23,6 +28,7 @@
         'full' => 'max-w-[95vw]',
     ];
     $widthClass = $maxWidths[$maxWidth] ?? $maxWidths['md'];
+    $titleId = 'modal-'.Str::slug($name).'-title';
 @endphp
 
 <div
@@ -33,7 +39,6 @@
     x-show="open"
     x-cloak
     class="fixed inset-0 z-50 overflow-y-auto"
-    aria-modal="true"
 >
     <!-- Backdrop -->
     <div
@@ -53,20 +58,25 @@
     <div class="relative flex min-h-full items-center justify-center p-4">
         <div
             x-show="open"
+            x-trap="open"
             x-transition:enter="transition ease-out duration-300"
             x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100"
             x-transition:leave="transition ease-in duration-200"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
-            class="w-full {{ $widthClass }} max-h-[90vh] rounded-2xl shadow-2xl flex flex-col"
+            role="dialog"
+            aria-modal="true"
+            @if(isset($header)) aria-labelledby="{{ $titleId }}" @endif
+            tabindex="-1"
+            class="w-full {{ $widthClass }} max-h-[90vh] rounded-2xl shadow-2xl flex flex-col focus:outline-none"
             style="background-color: var(--bg-surface); border: 1px solid var(--border-color);"
         >
             @if(isset($header))
                 <div class="px-6 py-4 flex items-center justify-between shrink-0" style="border-bottom: 1px solid var(--border-color);">
-                    <div>{{ $header }}</div>
-                    <button @click="open = false" class="p-1 rounded-lg transition-colors" style="color: var(--text-secondary);" onmouseover="this.style.color='var(--text-primary)'" onmouseout="this.style.color='var(--text-secondary)'">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div id="{{ $titleId }}">{{ $header }}</div>
+                    <button type="button" @click="open = false" aria-label="Fechar" class="p-1 rounded-lg transition-colors" style="color: var(--text-secondary);" onmouseover="this.style.color='var(--text-primary)'" onmouseout="this.style.color='var(--text-secondary)'">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
                     </button>

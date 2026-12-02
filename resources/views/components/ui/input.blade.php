@@ -1,8 +1,12 @@
 {{--
     Campo de texto padrão do projeto (label + input + ícone opcional + erro/hint).
-    Muito usado nos formulários do admin (usuários, artigos, links de serviço etc.).
-    O estado de erro é só visual: quem decide se há erro é o componente Livewire
-    que usa este input, passando a prop "error".
+    Usado nos formulários do admin (usuários, artigos, links de serviço etc.) e
+    do site (login, fórum).
+    O erro de validação aparece sozinho: sem a prop "error", mostra o primeiro
+    erro do campo em $errors — o nome vem do wire:model (com ponto, ".live",
+    ".blur"...) ou, sem ele, do atributo "name". Uma prop "error" explícita tem
+    prioridade (inclusive vazia, que força "sem erro"). Com erro, o campo ganha
+    borda vermelha, aria-invalid e aria-describedby apontando para a mensagem.
 --}}
 @props([
     'label' => null,
@@ -10,6 +14,12 @@
     'hint' => null,
     'icon' => null,
 ])
+
+@php
+    $fieldName = $attributes->wire('model')->value() ?: $attributes->get('name');
+    $error ??= ($fieldName && isset($errors)) ? $errors->first($fieldName) : null;
+    $errorId = ($attributes->get('id') ?: 'field-'.($fieldName ? preg_replace('/[^A-Za-z0-9_-]+/', '-', $fieldName) : Str::random(8))).'-error';
+@endphp
 
 <div class="space-y-1.5">
     @if($label)
@@ -32,14 +42,15 @@
                 'class' => 'w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200 ' .
                     ($icon ? 'pl-10 pr-4 ' : 'px-4 ') .
                     'py-2.5 text-sm ' .
-                    ($error ? 'border-red-500/50 focus:ring-red-500/40' : '')
+                    ($error ? 'border-red-500/50 focus:ring-red-500/40' : ''),
+                ...($error ? ['aria-invalid' => 'true', 'aria-describedby' => $errorId] : []),
             ]) }}
             style="background-color: var(--bg-input); border: 1px solid {{ $error ? 'rgba(239, 68, 68, 0.5)' : 'var(--border-color)' }}; color: var(--text-primary);"
         />
     </div>
 
     @if($error)
-        <p class="text-xs text-red-400 mt-1.5">{{ $error }}</p>
+        <p id="{{ $errorId }}" role="alert" class="text-xs text-red-600 dark:text-red-400 mt-1.5">{{ $error }}</p>
     @elseif($hint)
         <p class="text-xs mt-1.5" style="color: var(--text-muted);">{{ $hint }}</p>
     @endif

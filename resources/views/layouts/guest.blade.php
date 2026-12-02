@@ -1,7 +1,8 @@
 {{--
     Layout minimalista usado pela tela de login (e outras telas sem
     autenticação): sem header, sidebar ou menu, só o essencial pra
-    renderizar o conteúdo (slot) centralizado na página.
+    renderizar o conteúdo (slot). O posicionamento (ex.: centralizar o
+    formulário) fica por conta da própria tela.
 --}}
 <!DOCTYPE html>
 <html lang="pt-BR">

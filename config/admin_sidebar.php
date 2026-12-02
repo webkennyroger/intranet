@@ -8,13 +8,17 @@
  * exigida para o item aparecer; null = visível para qualquer admin logado).
  *
  * Itens podem vir soltos no topo (ex.: "Painel") ou agrupados em seções com
- * 'group' (título do grupo), 'icon'/'defaultOpen' (ícone e estado inicial do
- * grupo) e 'items' (lista de itens do grupo): CONTEÚDO, DEFENSORES, GESTÃO,
- * OUTROS e ADMINISTRAÇÃO.
+ * 'group' (título do grupo) e 'items' (lista de itens do grupo). Os grupos
+ * CONTEÚDO, DEFENSORES, OUTROS e ADMINISTRAÇÃO são expansíveis (acordeão) e
+ * levam também 'icon' (ícone do grupo) e 'defaultOpen' (estado inicial); os
+ * demais (ex.: GERAL) aparecem como uma lista simples, com o título acima.
  *
- * O campo opcional 'alias' => true marca um item que aponta para a mesma rota
- * de outro já listado — serve só para o menu não tentar marcar dois itens
- * como "ativos" ao mesmo tempo nem duplicar a navegação de fato.
+ * O item fica destacado na própria rota e nas rotas filhas dela: por padrão
+ * "x.index" vale para "x.*" (ex.: "admin.articles.index" também destaca
+ * "admin.articles.create" e "admin.articles.edit"); uma rota que não termina
+ * em ".index" (ex.: "admin.appearance.edit") só vale para ela mesma. O campo
+ * opcional 'match' => ['padrao.*', ...] substitui essa regra quando ela não
+ * serve, listando os padrões de nome de rota (aceitam "*") que destacam o item.
  */
 return [
     ['label' => 'Painel', 'icon' => 'gauge', 'route' => 'dashboard', 'permission' => null],

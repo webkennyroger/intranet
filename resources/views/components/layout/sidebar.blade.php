@@ -1,10 +1,16 @@
 {{--
     Menu lateral do site público, montado a partir das seções e itens
     definidos em config/sidebar.php. Cada item pode ter um "permission"
-    que filtra sua exibição conforme o usuário logado. sidebarCollapsed
-    controla o modo recolhido no desktop e mobileSidebarOpen controla o
-    off-canvas no mobile.
+    que filtra sua exibição conforme o usuário logado. O item destacado é o
+    de "activeRoute" (a rota do item da página atual, descoberta pelo
+    layouts/app — vale também para as rotas filhas, ex.: mural.show).
+    sidebarCollapsed controla o modo recolhido no desktop e mobileSidebarOpen
+    controla o off-canvas no mobile.
 --}}
+@props([
+    'activeRoute' => null,
+])
+
 <aside
     x-cloak
     :class="{
@@ -47,13 +53,14 @@
                     @endif
                     <ul class="space-y-0.5">
                         @foreach ($items as $item)
-                            @php $isActive = request()->routeIs($item['route']); @endphp
+                            @php $isActive = $item['route'] === $activeRoute; @endphp
                             <li class="relative">
                                 @if ($isActive)
                                     <span class="absolute left-0 top-1.5 bottom-1.5 w-1 rounded" style="background-color: var(--brand-primary);"></span>
                                 @endif
                                 <a
                                     href="{{ route($item['route']) }}"
+                                    @if ($isActive) aria-current="page" @endif
                                     :class="sidebarCollapsed ? 'lg:flex-col lg:gap-1 lg:justify-center lg:px-2 lg:py-2 lg:text-center' : ''"
                                     class="{{ $isActive ? 'sidebar-muted-bg' : 'sidebar-nav-item' }} flex flex-row items-center gap-3 px-3 py-2 rounded font-medium transition {{ $isActive ? 'font-semibold' : 'text-slate-600 hover:bg-slate-100 dark:text-(--text-primary)' }}"
                                     @if ($isActive) style="background-color: var(--sidebar-active-bg); color: var(--brand-primary-dark);" @endif
@@ -76,6 +83,7 @@
     <div class="sidebar-border-t p-3 border-t border-slate-200 hidden lg:block">
         <button
             @click="sidebarCollapsed = !sidebarCollapsed"
+            :aria-label="sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'"
             class="sidebar-nav-item w-full flex items-center justify-center gap-2 px-3 py-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-(--text-secondary) dark:hover:text-(--text-primary) rounded text-sm font-medium transition"
             :class="sidebarCollapsed ? '' : 'justify-between'"
         >

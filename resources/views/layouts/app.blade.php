@@ -4,14 +4,24 @@
     Define as variáveis CSS --brand-primary/--brand-primary-dark/-light a
     partir da cor Primary configurada em Aparência, com um bloco ".dark"
     próprio para o modo escuro (fundo, cards e itens da sidebar).
+    Descobre aqui qual item de config/sidebar.php corresponde à página atual
+    (a rota do item ou uma rota filha, ou os padrões de "match" do item): o
+    menu lateral destaca esse item e, sem $title, o rótulo dele vira o título da
+    aba ("Mural — Intranet DPEMT"), antes de cair no "Intranet DPEMT" puro.
 --}}
+@php
+    $activeMenuItem = collect(config('sidebar'))
+        ->flatMap(fn (array $section): array => $section['items'] ?? [$section])
+        ->first(fn (array $item): bool => request()->routeIs(...Arr::wrap($item['match'] ?? preg_replace('/\.index$/', '.*', $item['route']))));
+    $pageTitle = filled($title ?? null) ? $title : ($activeMenuItem['label'] ?? null);
+@endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'Painel' }} — Intranet DPEMT</title>
+    <title>{{ $pageTitle ? $pageTitle.' — ' : '' }}Intranet DPEMT</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Variáveis CSS da marca (cores do site) -->
     @php
@@ -34,10 +44,11 @@
            fundo da página e dos cards (variáveis do app.css, usadas pelos
            componentes compartilhados). Classes simples + seletor direto —
            a sintaxe dark:bg-(--var) do Tailwind não aplicava de forma
-           confiável no navegador. Essas variáveis não têm mais valor fixo
-           no app.css — sem isso, a declaração estática carregada depois
-           deste bloco (pelo Vite, mais abaixo) sempre ganhava do cascade e
-           o modo escuro nunca acompanhava a cor escolhida aqui. */
+           confiável no navegador. Essas variáveis não têm valor fixo no
+           bloco ".dark" do app.css — sem isso, a declaração estática
+           carregada depois deste bloco (pelo Vite, mais abaixo) sempre
+           ganhava do cascade e o modo escuro nunca acompanhava a cor
+           escolhida aqui. */
         /* "html.dark" (não só ".dark") de propósito: --bg-base/-surface/
            -card/-border-color (e as novas -elevated/-hover/-input/-subtle)
            também têm valor padrão no ":root" do app.css — ":root" e
@@ -83,7 +94,7 @@
     ></div>
 
     <!-- Sidebar (fixa, não acompanha o scroll da página) -->
-    <x-layout.sidebar />
+    <x-layout.sidebar :active-route="$activeMenuItem['route'] ?? null" />
 
     <!-- Conteúdo principal (slot) -->
     <div class="flex flex-col min-h-[calc(100vh-4rem)] lg:ml-64 transition-all duration-300" :class="sidebarCollapsed ? 'lg:ml-26!' : ''">

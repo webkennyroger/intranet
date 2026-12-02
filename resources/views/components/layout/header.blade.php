@@ -5,7 +5,7 @@
 --}}
 <header class="text-white sticky top-0 z-50 shadow-md h-16 flex items-center justify-between px-4" style="background-color: var(--brand-primary);">
     <div class="flex items-center gap-3">
-        <button id="sidebar-toggle" @click="mobileSidebarOpen = true" class="lg:hidden p-2 rounded-lg hover:bg-black/10 transition text-white/90">
+        <button id="sidebar-toggle" @click="mobileSidebarOpen = true" aria-label="Abrir menu" class="lg:hidden p-2 rounded-lg hover:bg-black/10 transition text-white/90">
             <i class="fa-solid fa-bars text-lg"></i>
         </button>
 
@@ -33,12 +33,12 @@
     </div>
 
     <div class="flex items-center gap-4" x-data="{ userMenuOpen: false }">
-        <x-ui.theme-toggle class="relative p-2 rounded-full hover:bg-black/10 text-white/90 transition" style="color: inherit;" />
+        <x-ui.theme-toggle label="Alternar modo escuro" aria-label="Alternar modo escuro" class="relative p-2 rounded-full hover:bg-black/10 text-white/90 transition" style="color: inherit;" />
 
         <div class="h-6 w-px bg-white/20 hidden sm:block"></div>
 
         <div class="relative">
-            <button @click="userMenuOpen = !userMenuOpen" class="flex items-center gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-black/10 transition">
+            <button @click="userMenuOpen = !userMenuOpen" aria-label="Menu do usuário {{ auth()->user()->name }}" :aria-expanded="userMenuOpen" class="flex items-center gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-black/10 transition">
                 <div class="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
                     <i class="fa-solid fa-user-tie text-sm text-white"></i>
                 </div>

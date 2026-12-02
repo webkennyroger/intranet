@@ -1,14 +1,19 @@
 {{--
     Menu lateral do painel admin, montado a partir de config/admin_sidebar.php.
-    Seções cujo "group" é CONTEÚDO, DEFENSORES, GESTÃO, OUTROS ou
-    ADMINISTRAÇÃO são renderizadas como grupos expansíveis (acordeão via
-    Alpine); as demais aparecem como links diretos. Cada item pode ter um
-    "permission" (só aparece se o usuário tiver a permissão) e um "alias"
-    que marca a rota como variante de outra, evitando que o item fique
-    marcado como ativo quando a rota compartilhada já destacou outro item.
+    Seções cujo "group" é CONTEÚDO, DEFENSORES, OUTROS ou ADMINISTRAÇÃO são
+    renderizadas como grupos expansíveis (acordeão via Alpine); as demais
+    aparecem como links diretos. Cada item pode ter um "permission" (só
+    aparece se o usuário tiver a permissão). O item destacado é o de
+    "activeRoute" (a rota do item da página atual, descoberta pelo
+    layouts/admin — vale também para as rotas filhas, ex.:
+    admin.articles.edit).
     sidebarCollapsed/mobileSidebarOpen controlam o colapso no desktop e o
     off-canvas no mobile.
 --}}
+@props([
+    'activeRoute' => null,
+])
+
 <aside
     x-cloak
     :class="{
@@ -32,6 +37,7 @@
     </div>
 
     <a href="{{ route('dashboard') }}"
+        aria-label="Painel Admin"
         class="flex items-center h-16 px-4 shrink-0 gap-2.5 overflow-hidden border-b border-black/10"
         style="background-color: var(--bg-surface); color: var(--text-primary);"
     >
@@ -108,11 +114,12 @@
                         <!-- Acordeão inline: sidebar expandida -->
                         <div x-show="open" x-cloak class="pl-5 mt-0.5 space-y-0.5" :class="sidebarCollapsed ? 'lg:hidden' : ''">
                             @foreach ($items as $item)
-                                @php $isActive = ! ($item['alias'] ?? false) && request()->routeIs($item['route']); @endphp
+                                @php $isActive = $item['route'] === $activeRoute; @endphp
                                 <a
                                     href="{{ route($item['route']) }}"
                                     class="relative flex items-center gap-2.5 pl-4 pr-3 py-2 rounded-lg transition text-xs {{ $isActive ? 'font-semibold' : 'font-medium hover:bg-black/8' }}"
                                     @if ($isActive)
+                                        aria-current="page"
                                         style="color: var(--admin-sidebar-active-text); background-color: var(--admin-sidebar-active-bg);"
                                     @else
                                         onmouseover="this.querySelectorAll('.sidebar-tree-marker').forEach(el => el.style.backgroundColor = 'var(--admin-primary)')"
@@ -149,9 +156,10 @@
                                     <i class="fa-solid fa-{{ $section['icon'] }}"></i> {{ $section['group'] }}
                                 </div>
                                 @foreach ($items as $item)
-                                    @php $isActive = ! ($item['alias'] ?? false) && request()->routeIs($item['route']); @endphp
+                                    @php $isActive = $item['route'] === $activeRoute; @endphp
                                     <a
                                         href="{{ route($item['route']) }}"
+                                        @if ($isActive) aria-current="page" @endif
                                         @click="flyoutOpen = false"
                                         class="block px-4 py-2 text-sm transition {{ $isActive ? 'font-semibold' : 'font-medium hover:bg-(--bg-hover)' }}"
                                         style="{{ $isActive ? 'color: var(--admin-sidebar-active-text); background-color: var(--admin-sidebar-active-bg);' : 'color: var(--text-secondary);' }}"
@@ -171,9 +179,10 @@
                         @endif
 
                         @foreach ($items as $item)
-                            @php $isActive = request()->routeIs($item['route']); @endphp
+                            @php $isActive = $item['route'] === $activeRoute; @endphp
                             <a
                                 href="{{ route($item['route']) }}"
+                                @if ($isActive) aria-current="page" @endif
                                 x-data="{ showTip: false, tipTop: 0 }"
                                 @mouseenter="if (sidebarCollapsed) { tipTop = $el.getBoundingClientRect().top + $el.getBoundingClientRect().height / 2; showTip = true; }"
                                 @mouseleave="showTip = false"
@@ -196,8 +205,8 @@
                                 @endif
 
                                 <!-- Tooltip: só aparece com a sidebar colapsada (desktop), já que o rótulo fica
-                                     escondido — teleportado pro body porque a <aside> tem overflow-y-auto, que
-                                     cortaria qualquer coisa posicionada normalmente alem da borda da sidebar. -->
+                                     minúsculo nesse estado — teleportado pro body porque a <aside> tem overflow-y-auto,
+                                     que cortaria qualquer coisa posicionada normalmente além da borda da sidebar. -->
                                 <template x-teleport="body">
                                     <div
                                         x-show="showTip"

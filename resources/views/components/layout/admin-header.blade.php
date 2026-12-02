@@ -1,8 +1,8 @@
 {{--
     Cabeçalho fixo do painel admin. Tem o botão que alterna o menu lateral
-    (colapsa no desktop, abre/fecha off-canvas no mobile), uma busca
-    (ainda desabilitada), um atalho pro site, o alternador de tema e o menu do
-    usuário com link de volta à intranet (site) e logout.
+    (colapsa no desktop, abre/fecha off-canvas no mobile), um atalho pro site,
+    o alternador de tema e o menu do usuário com link de volta à intranet
+    (site) e logout.
 --}}
 <header class="sticky top-0 z-45 lg:z-30 h-16 flex items-center justify-between px-4 gap-4 shadow-sm"
     style="background-color: var(--bg-surface); color: var(--text-primary); border-bottom: 1px solid var(--border-color);">
@@ -16,15 +16,6 @@
         </x-ui.tooltip>
     </div>
 
-    <div class="hidden md:flex items-center flex-1 max-w-md">
-        <div class="relative w-full">
-            <i class="fa-solid fa-magnifying-glass text-sm absolute left-3 top-1/2 -translate-y-1/2 opacity-60"></i>
-            <input type="text" disabled placeholder="Buscar..."
-                class="w-full h-10 pl-9 pr-4 rounded-[10px] bg-black/5 border border-black/10 text-sm placeholder-current/50 focus:outline-none"
-                style="color: inherit;" />
-        </div>
-    </div>
-
     <div class="flex items-center gap-2" x-data="{ userMenuOpen: false }">
         <x-ui.tooltip text="Ir para o site" position="bottom">
             <a href="{{ route('inicio') }}" target="_blank" rel="noopener" class="relative p-2 rounded-full hover:bg-black/10 transition inline-flex items-center justify-center" style="color: inherit;" aria-label="Ir para o site">
@@ -32,12 +23,13 @@
             </a>
         </x-ui.tooltip>
 
-        <x-ui.theme-toggle class="relative p-2 rounded-full hover:bg-black/10 transition" style="color: inherit;" />
+        <x-ui.theme-toggle label="Alternar modo escuro" aria-label="Alternar modo escuro" class="relative p-2 rounded-full hover:bg-black/10 transition" style="color: inherit;" />
 
         <div class="h-6 w-px bg-current opacity-20 hidden sm:block"></div>
 
         <div class="relative">
             <button @click="userMenuOpen = !userMenuOpen"
+                aria-label="Menu do usuário {{ auth()->user()->name }}" :aria-expanded="userMenuOpen"
                 class="flex items-center gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-black/10 transition">
                 <div class="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center text-white font-bold text-xs shrink-0"
                     style="background-color: var(--admin-primary);">

@@ -6,7 +6,15 @@
     ativo do menu — tanto para o modo claro quanto para o bloco ".dark" do
     modo escuro. Fundo do menu, da barra superior e cor do texto são fixos
     (tokens --bg-surface e --text-primary do app.css).
+    Descobre aqui qual item de config/admin_sidebar.php corresponde à página
+    atual (a rota do item ou uma rota filha, ou os padrões de "match" do item)
+    para o menu lateral destacá-lo.
 --}}
+@php
+    $activeMenuItem = collect(config('admin_sidebar'))
+        ->flatMap(fn (array $section): array => $section['items'] ?? [$section])
+        ->first(fn (array $item): bool => request()->routeIs(...Arr::wrap($item['match'] ?? preg_replace('/\.index$/', '.*', $item['route']))));
+@endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -74,11 +82,11 @@
     ></div>
 
     <!-- Sidebar -->
-    <x-layout.admin-sidebar />
+    <x-layout.admin-sidebar :active-route="$activeMenuItem['route'] ?? null" />
 
     <div class="min-h-screen flex flex-col lg:ml-64 transition-all duration-300" :class="sidebarCollapsed ? 'lg:ml-26!' : ''">
         <!-- Header -->
-        <x-layout.admin-header :title="$title ?? null" />
+        <x-layout.admin-header />
 
         <!-- Conteúdo Principal (Slot) -->
         <main class="site-dark-bg flex-1 p-3 bg-slate-100">
