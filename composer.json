@@ -55,14 +55,17 @@
         "lint": "@php vendor/bin/pint --format agent",
         "lint:test": "@php vendor/bin/pint --test",
         "test": [
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test"
         ],
         "test:feature": [
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi @no_additional_args",
             "@php artisan test --compact tests/Feature"
         ],
         "test:browser": [
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi @no_additional_args",
             "npm run build @no_additional_args",
             "@php artisan test --compact tests/Browser"
