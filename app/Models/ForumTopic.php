@@ -19,9 +19,18 @@ class ForumTopic extends Model
 
     protected $fillable = ['author_id', 'title', 'body'];
 
+    /**
+     * Autor do tópico. Usuários usam SoftDeletes e o tópico continua no
+     * fórum depois que o autor é excluído: sem `withTrashed()` a consulta não
+     * enxerga a conta excluída e o `withDefault` a assina como "Usuário
+     * removido" (sem expor o nome dela e sem quebrar as telas que leem
+     * `->author->name`). Restaurar o usuário devolve o nome.
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function author(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'author_id');
+        return $this->belongsTo(User::class, 'author_id')->withDefault(['name' => 'Usuário removido']);
     }
 
     public function replies(): HasMany

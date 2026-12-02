@@ -25,11 +25,11 @@
         <!-- Lista de tópicos -->
         <div class="space-y-3">
             @foreach ($this->topics as $topic)
-                <a href="{{ route('forum.show', $topic) }}" class="ui-card flex items-center gap-4 p-4 hover:shadow-md transition">
+                <a href="{{ route('forum.show', $topic) }}" wire:key="forum-topic-{{ $topic->id }}" class="ui-card flex items-center gap-4 p-4 hover:shadow-md transition">
                     <x-ui.avatar :name="$topic->author->name" size="md" />
                     <div class="min-w-0 flex-1">
                         <span class="font-bold text-sm text-slate-800 dark:text-(--text-primary) block truncate">{{ $topic->title }}</span>
-                        <span class="text-xs text-slate-500 dark:text-(--text-secondary)">por {{ $topic->author->name }} · {{ $topic->created_at->format('d/m/Y H:i') }}</span>
+                        <span class="text-xs text-slate-500 dark:text-(--text-secondary)">por {{ $topic->author->name }} · {{ $topic->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm') }}</span>
                     </div>
                     <div class="text-center shrink-0">
                         <span class="block font-bold text-emerald-700">{{ $topic->replies_count }}</span>
@@ -51,11 +51,7 @@
         <x-slot:header>Novo tópico</x-slot:header>
         <form wire:submit="createTopic" class="space-y-4">
             <x-ui.input wire:model="title" label="Título" />
-            <div class="space-y-1.5">
-                <label class="block text-sm font-medium" style="color: var(--text-secondary);">Mensagem</label>
-                <textarea wire:model="body" rows="5" class="w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200 px-4 py-2.5 text-sm" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);"></textarea>
-                @error('body') <p class="text-xs text-red-400">{{ $message }}</p> @enderror
-            </div>
+            <x-ui.textarea wire:model="body" label="Mensagem" rows="5" />
             <x-ui.button type="submit">Publicar tópico</x-ui.button>
         </form>
     </x-ui.modal>

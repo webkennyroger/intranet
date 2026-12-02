@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Site\Forum;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\ForumTopic;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -14,16 +16,24 @@ use Livewire\WithPagination;
  */
 class ForumIndex extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
-    #[Validate('required|string|max:255')]
+    #[Validate('required|string|min:3|max:255')]
     public string $title = '';
 
-    #[Validate('required|string|max:5000')]
+    #[Validate('required|string|min:3|max:5000', as: 'mensagem')]
     public string $body = '';
 
+    /**
+     * Os espaços das pontas saem antes de validar: assim "   " conta como
+     * vazio, o mínimo vale para o texto de verdade e o fórum não mostra
+     * quebras de linha no começo da mensagem (o texto é exibido com
+     * `whitespace-pre-line`).
+     */
     public function createTopic(): void
     {
+        $this->title = trim($this->title);
+        $this->body = trim($this->body);
         $this->validate();
 
         $topic = ForumTopic::create([
@@ -45,9 +55,9 @@ class ForumIndex extends Component
      * view vindas de fora deles, só a propriedades/métodos do componente.
      */
     #[Computed]
-    public function topics()
+    public function topics(): LengthAwarePaginator
     {
-        return ForumTopic::with('author')->withCount('replies')->latest()->paginate(10);
+        return $this->paginateClamped(ForumTopic::with('author')->withCount('replies')->latest());
     }
 
     public function render()

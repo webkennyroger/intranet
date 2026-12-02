@@ -2,20 +2,25 @@
 
 namespace App\Livewire\Admin\Forum;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use App\Services\ActivityLogger;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
  * Tela admin "Fórum": lista os tópicos criados pelos usuários no fórum
- * interno, permitindo moderar excluindo tópicos indevidos.
+ * interno, permitindo moderar excluindo tópicos indevidos. As respostas do
+ * tópico excluído saem junto pela chave estrangeira com `on delete cascade`
+ * de `forum_replies.forum_topic_id`.
  */
 class AdminForumIndex extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $search = '';
 
@@ -28,7 +33,10 @@ class AdminForumIndex extends Component
         $this->selected = [];
     }
 
-    private function filteredQuery()
+    /**
+     * @return Builder<ForumTopic>
+     */
+    private function filteredQuery(): Builder
     {
         return ForumTopic::when($this->search !== '', fn ($query) => $query->where(fn ($query) => $query
             ->where('title', 'like', "%{$this->search}%")
@@ -42,6 +50,7 @@ class AdminForumIndex extends Component
         $topic = ForumTopic::findOrFail($topicId);
         $topic->delete();
         ActivityLogger::deleted($topic);
+        $this->selected = array_values(array_diff($this->selected, [$topicId]));
         $this->dispatch('toast', title: 'Fórum', message: 'Tópico excluído com sucesso.', variant: 'danger');
     }
 
@@ -73,7 +82,8 @@ class AdminForumIndex extends Component
         }
 
         $this->selected = [];
-        $this->dispatch('toast', title: 'Fórum', message: $topics->count().' tópico(s) excluído(s) com sucesso.', variant: 'danger');
+        $message = $topics->isNotEmpty() ? $topics->count().' tópico(s) excluído(s) com sucesso.' : 'Nenhum tópico selecionado para excluir.';
+        $this->dispatch('toast', title: 'Fórum', message: $message, variant: $topics->isNotEmpty() ? 'danger' : 'warning');
     }
 
     /**
@@ -82,9 +92,9 @@ class AdminForumIndex extends Component
      * view vindas de fora deles, só a propriedades/métodos do componente.
      */
     #[Computed]
-    public function topics()
+    public function topics(): LengthAwarePaginator
     {
-        return $this->filteredQuery()->with('author')->withCount('replies')->latest()->paginate(10);
+        return $this->paginateClamped($this->filteredQuery()->with('author')->withCount('replies')->latest());
     }
 
     #[Computed]

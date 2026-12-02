@@ -14,7 +14,7 @@
                 <x-ui.avatar :name="$topic->author->name" size="md" />
                 <div>
                     <span class="font-bold text-sm text-slate-800 dark:text-(--text-primary) block">{{ $topic->author->name }}</span>
-                    <span class="text-xs text-slate-500 dark:text-(--text-secondary)">{{ $topic->created_at->format('d/m/Y H:i') }}</span>
+                    <span class="text-xs text-slate-500 dark:text-(--text-secondary)">{{ $topic->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm') }}</span>
                 </div>
             </div>
             @if ($topic->author_id === auth()->id() || $canModerate)
@@ -23,7 +23,7 @@
                 </button>
             @endif
         </div>
-        <p class="text-sm text-slate-700 dark:text-(--text-secondary) mt-2 whitespace-pre-line">{{ $topic->body }}</p>
+        <p class="text-sm text-slate-700 dark:text-(--text-secondary) mt-2 whitespace-pre-line wrap-break-word">{{ $topic->body }}</p>
     </div>
 
     <!-- Lista de respostas -->
@@ -37,7 +37,7 @@
                         <x-ui.avatar :name="$reply->author->name" size="sm" />
                         <div>
                             <span class="font-semibold text-sm text-slate-800 dark:text-(--text-primary) block">{{ $reply->author->name }}</span>
-                            <span class="text-xs text-slate-500 dark:text-(--text-secondary)">{{ $reply->created_at->format('d/m/Y H:i') }}</span>
+                            <span class="text-xs text-slate-500 dark:text-(--text-secondary)">{{ $reply->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm') }}</span>
                         </div>
                     </div>
                     @if ($reply->author_id === auth()->id())
@@ -52,14 +52,14 @@
 
                 @if ($editingReplyId === $reply->id)
                     <div class="mt-3 space-y-2">
-                        <textarea wire:model="editingReplyBody" rows="3" class="w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200 px-4 py-2.5 text-sm" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);"></textarea>
+                        <x-ui.textarea wire:model="editingReplyBody" rows="3" />
                         <div class="space-x-2">
                             <x-ui.button wire:click="updateReply" size="sm">Salvar</x-ui.button>
                             <button wire:click="cancelEditReply" class="text-xs text-slate-500 dark:text-(--text-secondary) hover:underline">Cancelar</button>
                         </div>
                     </div>
                 @else
-                    <p class="text-sm text-slate-700 dark:text-(--text-secondary) mt-2 whitespace-pre-line">{{ $reply->body }}</p>
+                    <p class="text-sm text-slate-700 dark:text-(--text-secondary) mt-2 whitespace-pre-line wrap-break-word">{{ $reply->body }}</p>
                 @endif
             </div>
         @endforeach
@@ -69,8 +69,7 @@
     <div class="ui-card p-5">
         <h2 class="font-bold text-slate-700 dark:text-(--text-secondary) text-sm mb-3">Responder</h2>
         <form wire:submit="addReply" class="space-y-3">
-            <textarea wire:model="replyBody" rows="3" placeholder="Escreva sua resposta..." class="w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200 px-4 py-2.5 text-sm" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);"></textarea>
-            @error('replyBody') <p class="text-xs text-red-400">{{ $message }}</p> @enderror
+            <x-ui.textarea wire:model="replyBody" rows="3" placeholder="Escreva sua resposta..." />
             <x-ui.button type="submit">Enviar resposta</x-ui.button>
         </form>
     </div>

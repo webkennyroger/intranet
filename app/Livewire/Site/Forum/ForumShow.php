@@ -8,15 +8,17 @@ use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * Página de um tópico do fórum: mostra as respostas, permite ao autor
- * responder, editar ou excluir, e dá a administradores poderes de
- * moderação (excluir tópico ou resposta de qualquer usuário).
+ * Página de um tópico do fórum: mostra as respostas, permite a qualquer
+ * usuário responder, ao autor editar ou excluir a própria resposta e o
+ * próprio tópico, e ao Super Administrador moderar (excluir o tópico ou a
+ * resposta de qualquer usuário). Os botões só aparecem para quem pode, mas
+ * cada ação confere a permissão de novo no servidor.
  */
 class ForumShow extends Component
 {
     public ForumTopic $topic;
 
-    #[Validate('required|string|max:5000')]
+    #[Validate('required|string|min:2|max:5000', as: 'resposta')]
     public string $replyBody = '';
 
     public ?int $editingReplyId = null;
@@ -33,8 +35,12 @@ class ForumShow extends Component
         return auth()->user()->hasRole('Super Administrador');
     }
 
+    /**
+     * Os espaços das pontas saem antes de validar (ver ForumIndex::createTopic).
+     */
     public function addReply(): void
     {
+        $this->replyBody = trim($this->replyBody);
         $this->validate();
 
         ForumReply::create([
@@ -47,6 +53,10 @@ class ForumShow extends Component
         $this->dispatch('toast', title: 'Fórum', message: 'Resposta enviada com sucesso.', variant: 'success');
     }
 
+    /**
+     * Exclui o tópico; as respostas saem junto pela chave estrangeira com
+     * `on delete cascade` de `forum_replies.forum_topic_id`.
+     */
     public function deleteTopic(): void
     {
         abort_unless($this->topic->author_id === auth()->id() || $this->canModerate(), 403);
@@ -72,12 +82,17 @@ class ForumShow extends Component
         $this->editingReplyBody = '';
     }
 
+    /**
+     * `editingReplyId` é uma propriedade pública (o cliente pode alterá-la),
+     * por isso a autoria é conferida aqui de novo, e não só em editReply().
+     */
     public function updateReply(): void
     {
         $reply = ForumReply::findOrFail($this->editingReplyId);
         abort_unless($reply->author_id === auth()->id(), 403);
 
-        $this->validate(['editingReplyBody' => 'required|string|max:5000']);
+        $this->editingReplyBody = trim($this->editingReplyBody);
+        $this->validate(['editingReplyBody' => 'required|string|min:2|max:5000'], attributes: ['editingReplyBody' => 'resposta']);
 
         $reply->update(['body' => $this->editingReplyBody]);
         $this->cancelEditReply();

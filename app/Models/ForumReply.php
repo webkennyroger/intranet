@@ -17,9 +17,15 @@ class ForumReply extends Model
 
     protected $fillable = ['forum_topic_id', 'author_id', 'body'];
 
+    /**
+     * Autor da resposta. Mesma regra de ForumTopic::author(): se a conta foi
+     * excluída (SoftDeletes), a resposta fica assinada como "Usuário removido".
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function author(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'author_id');
+        return $this->belongsTo(User::class, 'author_id')->withDefault(['name' => 'Usuário removido']);
     }
 
     public function topic(): BelongsTo

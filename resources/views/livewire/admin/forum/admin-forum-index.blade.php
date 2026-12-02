@@ -79,7 +79,11 @@
         @else
             <x-ui.data-table selectable>
                 <x-slot:header>
-                    <th class="px-4 py-3 w-8"><x-ui.table-checkbox header wire:click="toggleSelectAllOnPage" :checked="$this->allSelectedOnPage" /></th>
+                    <th class="px-4 py-3 w-8">
+                        @can('forum.delete')
+                            <x-ui.table-checkbox header wire:click="toggleSelectAllOnPage" :checked="$this->allSelectedOnPage" />
+                        @endcan
+                    </th>
                     <th class="px-6 py-3"><i class="fa-solid fa-bullhorn mr-1 opacity-60"></i> Tópico</th>
                     <th class="px-6 py-3"><i class="fa-solid fa-user mr-1 opacity-60"></i> Autor</th>
                     <th class="px-6 py-3"><i class="fa-solid fa-comments mr-1 opacity-60"></i> Respostas</th>
@@ -89,7 +93,11 @@
 
                 @foreach ($this->topics as $topic)
                 <tr wire:key="forum-topic-{{ $topic->id }}">
-                    <td class="px-4 py-3"><x-ui.table-checkbox wire:model.live="selected" value="{{ $topic->id }}" /></td>
+                    <td class="px-4 py-3">
+                        @can('forum.delete')
+                            <x-ui.table-checkbox wire:model.live="selected" value="{{ $topic->id }}" />
+                        @endcan
+                    </td>
                     <td class="px-6 py-3">
                         <a href="{{ route('forum.show', $topic) }}" target="_blank" class="text-emerald-700 hover:underline">{{ $topic->title }}</a>
                     </td>
@@ -97,7 +105,7 @@
                     <td class="px-6 py-3">
                         <x-ui.badge size="sm"><i class="fa-regular fa-comment mr-1.5"></i>{{ $topic->replies_count }}</x-ui.badge>
                     </td>
-                    <td class="px-6 py-3">{{ $topic->created_at->format('d/m/Y H:i') }}</td>
+                    <td class="px-6 py-3">{{ $topic->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm') }}</td>
                     <td class="px-6 py-3">
                         @can('forum.delete')
                             <x-ui.tooltip text="Excluir">
