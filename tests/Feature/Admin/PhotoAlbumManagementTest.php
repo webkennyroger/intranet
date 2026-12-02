@@ -4,24 +4,12 @@ use App\Livewire\Admin\Photos\PhotoAlbumForm;
 use App\Livewire\Admin\Photos\PhotoAlbumIndex;
 use App\Models\Photo;
 use App\Models\PhotoAlbum;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
-function actingAsRoleForPhotos(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can view the photo albums management page', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.photos.index'))->assertStatus(200);
 });
@@ -31,7 +19,7 @@ test('editing an album loads its existing photos into the form', function () {
     // precisa estar dentro do mesmo island (ver photo-album-index.blade.php)
     // pra receber o álbum certo; fora dele, ficava sempre vazio/com os
     // dados do carregamento inicial da página.
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create(['title' => 'Álbum Original']);
     Photo::factory()->for($album, 'album')->create(['caption' => 'Legenda Exclusiva Um']);
 
@@ -41,7 +29,7 @@ test('editing an album loads its existing photos into the form', function () {
 });
 
 test('switching from editing one album to another shows the new album\'s photos, not the previous one\'s', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $first = PhotoAlbum::factory()->create(['title' => 'Primeiro Álbum']);
     Photo::factory()->for($first, 'album')->create(['caption' => 'Legenda do Primeiro']);
     $second = PhotoAlbum::factory()->create(['title' => 'Segundo Álbum']);
@@ -57,7 +45,7 @@ test('switching from editing one album to another shows the new album\'s photos,
 });
 
 test('viewing an album opens the gallery modal with all of its photos', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create(['title' => 'Álbum com Fotos']);
     Photo::factory()->for($album, 'album')->create(['caption' => 'Foto da Galeria']);
 
@@ -68,7 +56,7 @@ test('viewing an album opens the gallery modal with all of its photos', function
 
 test('creating an album with photos stores each photo and sets the first as the cover', function () {
     Storage::fake('public');
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(PhotoAlbumForm::class)
         ->set('title', 'Confraternização 2026')
@@ -87,7 +75,7 @@ test('creating an album with photos stores each photo and sets the first as the 
 
 test('removing a pending photo before saving excludes it from the album', function () {
     Storage::fake('public');
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(PhotoAlbumForm::class)
         ->set('title', 'Removendo Antes de Salvar')
@@ -105,7 +93,7 @@ test('removing a pending photo before saving excludes it from the album', functi
 });
 
 test('creating an album without a title is rejected', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(PhotoAlbumForm::class)
         ->set('title', '')
@@ -114,7 +102,7 @@ test('creating an album without a title is rejected', function () {
 });
 
 test('removing a photo from an album deletes it', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $photo = Photo::factory()->for($album, 'album')->create();
 
@@ -126,7 +114,7 @@ test('removing a photo from an album deletes it', function () {
 });
 
 test('removing selected photos deletes all of them at once', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $photo1 = Photo::factory()->for($album, 'album')->create();
     $photo2 = Photo::factory()->for($album, 'album')->create();
@@ -144,7 +132,7 @@ test('removing selected photos deletes all of them at once', function () {
 });
 
 test('deleting the cover photo (alone or in bulk) reassigns the cover to a remaining photo', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $coverPhoto = Photo::factory()->for($album, 'album')->create(['image_path' => 'photos/cover.jpg']);
     $otherPhoto = Photo::factory()->for($album, 'album')->create(['image_path' => 'photos/other.jpg']);
@@ -158,7 +146,7 @@ test('deleting the cover photo (alone or in bulk) reassigns the cover to a remai
 });
 
 test('a Defensor cannot remove selected photos from an album', function () {
-    actingAsRoleForPhotos('Defensor');
+    actingAsRole('Defensor');
     $album = PhotoAlbum::factory()->create();
     $photo = Photo::factory()->for($album, 'album')->create();
 
@@ -170,7 +158,7 @@ test('a Defensor cannot remove selected photos from an album', function () {
 });
 
 test('toggling select all photos selects then deselects every photo in the album', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $photo1 = Photo::factory()->for($album, 'album')->create();
     $photo2 = Photo::factory()->for($album, 'album')->create();
@@ -185,7 +173,7 @@ test('toggling select all photos selects then deselects every photo in the album
 });
 
 test('a Defensor cannot delete an album', function () {
-    actingAsRoleForPhotos('Defensor');
+    actingAsRole('Defensor');
     $album = PhotoAlbum::factory()->create();
 
     Livewire::test(PhotoAlbumIndex::class)->call('delete', $album->id);
@@ -194,7 +182,7 @@ test('a Defensor cannot delete an album', function () {
 });
 
 test('an Administrador can delete an album', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
 
     Livewire::test(PhotoAlbumIndex::class)->call('delete', $album->id);
@@ -203,7 +191,7 @@ test('an Administrador can delete an album', function () {
 });
 
 test('bulkPublish publishes only the selected draft albums and leaves others untouched', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $draft1 = PhotoAlbum::factory()->create(['is_published' => false]);
     $draft2 = PhotoAlbum::factory()->create(['is_published' => false]);
     $notSelected = PhotoAlbum::factory()->create(['is_published' => false]);
@@ -218,7 +206,7 @@ test('bulkPublish publishes only the selected draft albums and leaves others unt
 });
 
 test('bulkUnpublish unpublishes only the selected published albums', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $published = PhotoAlbum::factory()->create(['is_published' => true]);
     $notSelected = PhotoAlbum::factory()->create(['is_published' => true]);
 
@@ -231,7 +219,7 @@ test('bulkUnpublish unpublishes only the selected published albums', function ()
 });
 
 test('a Defensor cannot bulk publish or bulk unpublish albums', function () {
-    actingAsRoleForPhotos('Defensor');
+    actingAsRole('Defensor');
     $draft = PhotoAlbum::factory()->create(['is_published' => false]);
     $published = PhotoAlbum::factory()->create(['is_published' => true]);
 
@@ -243,7 +231,7 @@ test('a Defensor cannot bulk publish or bulk unpublish albums', function () {
 });
 
 test('bulkDelete removes every selected album and clears the selection', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     $album1 = PhotoAlbum::factory()->create();
     $album2 = PhotoAlbum::factory()->create();
 
@@ -257,7 +245,7 @@ test('bulkDelete removes every selected album and clears the selection', functio
 });
 
 test('a Defensor cannot bulk delete albums', function () {
-    actingAsRoleForPhotos('Defensor');
+    actingAsRole('Defensor');
     $album = PhotoAlbum::factory()->create();
 
     Livewire::test(PhotoAlbumIndex::class)->set('selected', [$album->id])->call('bulkDelete');
@@ -266,7 +254,7 @@ test('a Defensor cannot bulk delete albums', function () {
 });
 
 test('toggleSelectAllOnPage selects then deselects every album on the current page', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     PhotoAlbum::factory()->count(3)->create();
 
     $component = Livewire::test(PhotoAlbumIndex::class)->call('toggleSelectAllOnPage');
@@ -277,7 +265,7 @@ test('toggleSelectAllOnPage selects then deselects every album on the current pa
 });
 
 test('searching filters the photo albums table by title', function () {
-    actingAsRoleForPhotos('Administrador');
+    actingAsRole('Administrador');
     PhotoAlbum::factory()->create(['title' => 'Formatura 2026']);
     PhotoAlbum::factory()->create(['title' => 'Outro Assunto']);
 

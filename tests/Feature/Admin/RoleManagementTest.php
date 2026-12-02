@@ -3,34 +3,23 @@
 use App\Livewire\Admin\Roles\RoleIndex;
 use App\Models\User;
 use App\Services\PermissionManager;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
-function actingAsRoleForRoles(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('a Super Administrador can view the roles management page', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
 
     $this->get(route('admin.roles.index'))->assertStatus(200);
 });
 
 test('an Administrador cannot view the roles management page', function (string $role) {
-    actingAsRoleForRoles($role);
+    actingAsRole($role);
 
     $this->get(route('admin.roles.index'))->assertStatus(403);
 })->with(['Administrador', 'Defensor']);
 
 test('selecting a role loads its current permissions into the matrix', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $role = Role::where('name', 'Defensor')->first();
 
     Livewire::test(RoleIndex::class)
@@ -39,7 +28,7 @@ test('selecting a role loads its current permissions into the matrix', function 
 });
 
 test('saving the matrix syncs the selected permissions onto the role and shows a success message', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $role = Role::where('name', 'Defensor')->first();
 
     Livewire::test(RoleIndex::class)
@@ -53,7 +42,7 @@ test('saving the matrix syncs the selected permissions onto the role and shows a
 });
 
 test('deselect all clears the matrix and select all grants every permission', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $role = Role::where('name', 'Defensor')->first();
 
     $component = Livewire::test(RoleIndex::class)->call('selectRole', $role->id);
@@ -65,7 +54,7 @@ test('deselect all clears the matrix and select all grants every permission', fu
 });
 
 test('the Super Administrador matrix is locked and cannot be changed', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $superAdmin = Role::where('name', 'Super Administrador')->first();
 
     Livewire::test(RoleIndex::class)
@@ -79,7 +68,7 @@ test('the Super Administrador matrix is locked and cannot be changed', function 
 });
 
 test('savePermissions requires the roles.manage permission', function () {
-    actingAsRoleForRoles('Administrador');
+    actingAsRole('Administrador');
     $role = Role::where('name', 'Defensor')->first();
     $originalPermissions = $role->permissions->pluck('name')->sort()->values()->all();
 
@@ -93,7 +82,7 @@ test('savePermissions requires the roles.manage permission', function () {
 });
 
 test('a Super Administrador can create a custom role', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
 
     Livewire::test(RoleIndex::class)
         ->call('newRole')
@@ -109,7 +98,7 @@ test('a Super Administrador can create a custom role', function () {
 });
 
 test('creating a role with a duplicate name is rejected', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
 
     Livewire::test(RoleIndex::class)
         ->call('newRole')
@@ -119,7 +108,7 @@ test('creating a role with a duplicate name is rejected', function () {
 });
 
 test('editing a custom role updates its name and description', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $role = Role::create(['name' => 'Revisor', 'guard_name' => 'web']);
 
     Livewire::test(RoleIndex::class)
@@ -135,7 +124,7 @@ test('editing a custom role updates its name and description', function () {
 });
 
 test('a custom role with no members can be deleted', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $role = Role::create(['name' => 'Temporário', 'guard_name' => 'web']);
 
     Livewire::test(RoleIndex::class)->call('deleteRole', $role->id);
@@ -144,7 +133,7 @@ test('a custom role with no members can be deleted', function () {
 });
 
 test('a built-in role cannot be deleted', function (string $roleName) {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $role = Role::where('name', $roleName)->first();
 
     Livewire::test(RoleIndex::class)
@@ -155,7 +144,7 @@ test('a built-in role cannot be deleted', function (string $roleName) {
 })->with(['Super Administrador', 'Administrador', 'Defensor']);
 
 test('a custom role with members assigned cannot be deleted', function () {
-    actingAsRoleForRoles('Super Administrador');
+    actingAsRole('Super Administrador');
     $role = Role::create(['name' => 'Com Membro', 'guard_name' => 'web']);
     User::factory()->create()->assignRole($role);
 

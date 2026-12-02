@@ -5,30 +5,18 @@ use App\Livewire\Admin\Events\EventIndex;
 use App\Models\Document;
 use App\Models\Event;
 use App\Models\EventCategory;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
-function actingAsRoleForEvents(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can view the events management page', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.events.index'))->assertStatus(200);
 });
 
 test('upcomingEvents still lists an event scheduled earlier today, even after its start time has passed', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $today = Event::factory()->create(['title' => 'Evento De Hoje Mais Cedo', 'starts_at' => today(), 'ends_at' => today()->addHour()]);
     $yesterday = Event::factory()->create(['title' => 'Evento De Ontem', 'starts_at' => now()->subDay(), 'ends_at' => now()->subDay()]);
 
@@ -39,7 +27,7 @@ test('upcomingEvents still lists an event scheduled earlier today, even after it
 });
 
 test('creating an event saves it with the given dates', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
 
     Livewire::test(EventForm::class)
@@ -57,7 +45,7 @@ test('creating an event saves it with the given dates', function () {
 });
 
 test('creating an event with an end date before the start date is rejected', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(EventForm::class)
         ->set('title', 'Datas Inválidas')
@@ -70,7 +58,7 @@ test('creating an event with an end date before the start date is rejected', fun
 });
 
 test('creating an event without a category is rejected', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(EventForm::class)
         ->set('title', 'Reunião de Equipe')
@@ -82,7 +70,7 @@ test('creating an event without a category is rejected', function () {
 });
 
 test('creating an event with a category links it, and its color comes from the category', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create(['color' => '#9333ea']);
 
     Livewire::test(EventForm::class)
@@ -98,7 +86,7 @@ test('creating an event with a category links it, and its color comes from the c
 });
 
 test('editing an event to change its category updates its effective color', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $oldCategory = EventCategory::factory()->create(['color' => '#111111']);
     $newCategory = EventCategory::factory()->create(['color' => '#222222']);
     $event = Event::factory()->create(['event_category_id' => $oldCategory->id, 'color' => null]);
@@ -113,7 +101,7 @@ test('editing an event to change its category updates its effective color', func
 });
 
 test('an invalid category id is rejected', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(EventForm::class)
         ->set('title', 'Categoria Inválida')
@@ -126,7 +114,7 @@ test('an invalid category id is rejected', function () {
 });
 
 test('a Defensor cannot edit an event', function () {
-    actingAsRoleForEvents('Defensor');
+    actingAsRole('Defensor');
     $event = Event::factory()->create(['title' => 'Original']);
 
     Livewire::test(EventForm::class, ['event' => $event])
@@ -138,7 +126,7 @@ test('a Defensor cannot edit an event', function () {
 });
 
 test('an Administrador can delete an event', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $event = Event::factory()->create();
 
     Livewire::test(EventIndex::class)->call('delete', $event->id);
@@ -147,7 +135,7 @@ test('an Administrador can delete an event', function () {
 });
 
 test('a Defensor cannot delete an event', function () {
-    actingAsRoleForEvents('Defensor');
+    actingAsRole('Defensor');
     $event = Event::factory()->create();
 
     Livewire::test(EventIndex::class)->call('delete', $event->id)->assertStatus(403);
@@ -156,7 +144,7 @@ test('a Defensor cannot delete an event', function () {
 });
 
 test('rescheduleEvent moves the event to the new date, keeping its time and duration', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $event = Event::factory()->create([
         'starts_at' => '2026-10-04 14:00:00',
         'ends_at' => '2026-10-04 16:00:00',
@@ -169,7 +157,7 @@ test('rescheduleEvent moves the event to the new date, keeping its time and dura
 });
 
 test('a Defensor cannot reschedule an event', function () {
-    actingAsRoleForEvents('Defensor');
+    actingAsRole('Defensor');
     $event = Event::factory()->create(['starts_at' => '2026-10-04 14:00:00']);
 
     Livewire::test(EventIndex::class)->call('rescheduleEvent', $event->id, '2026-10-20')->assertStatus(403);
@@ -178,7 +166,7 @@ test('a Defensor cannot reschedule an event', function () {
 });
 
 test('quickCreate creates an event linked to the dropped category, with its name and date, and opens it for editing', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create(['color' => '#0ab39c']);
 
     $component = Livewire::test(EventIndex::class)->call('quickCreate', $category->id, 'Reunião', '2026-11-10');
@@ -193,7 +181,7 @@ test('quickCreate creates an event linked to the dropped category, with its name
 });
 
 test('a Defensor cannot quickCreate an event', function () {
-    actingAsRoleForEvents('Defensor');
+    actingAsRole('Defensor');
     $category = EventCategory::factory()->create();
 
     Livewire::test(EventIndex::class)
@@ -204,7 +192,7 @@ test('a Defensor cannot quickCreate an event', function () {
 });
 
 test('createOnDate opens the form prefilled with the given date without creating anything', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
 
     $component = Livewire::test(EventIndex::class)->call('createOnDate', '2026-11-15');
 
@@ -214,7 +202,7 @@ test('createOnDate opens the form prefilled with the given date without creating
 });
 
 test('the prefilled date from createOnDate flows into the event form\'s startsAt field', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(EventForm::class, ['prefillDate' => '2026-11-15'])
         ->assertSet('startsAt', '2026-11-15T09:00');
@@ -222,7 +210,7 @@ test('the prefilled date from createOnDate flows into the event form\'s startsAt
 
 test('creating an event saves its link and attached file of any type', function () {
     Storage::fake('public');
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
 
     Livewire::test(EventForm::class)
@@ -243,7 +231,7 @@ test('creating an event saves its link and attached file of any type', function 
 
 test('an event attachment with a disallowed file type (e.g. html or svg) is rejected', function () {
     Storage::fake('public');
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
 
     Livewire::test(EventForm::class)
@@ -259,7 +247,7 @@ test('an event attachment with a disallowed file type (e.g. html or svg) is reje
 
 test('picking an existing file path that was never offered by the reuse list is forbidden', function () {
     Storage::fake('public');
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
 
     Livewire::test(EventForm::class)
@@ -274,7 +262,7 @@ test('picking an existing file path that was never offered by the reuse list is 
 });
 
 test('creating an event with an invalid link is rejected', function () {
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(EventForm::class)
         ->set('title', 'Link Inválido')
@@ -288,7 +276,7 @@ test('creating an event with an invalid link is rejected', function () {
 
 test('removeFile clears the attached file when editing an event', function () {
     Storage::fake('public');
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
     $event = Event::factory()->create(['file_path' => 'events/programacao.pdf', 'event_category_id' => $category->id]);
 
@@ -302,7 +290,7 @@ test('removeFile clears the attached file when editing an event', function () {
 
 test('pickExistingFile reuses a path already in the media library instead of uploading again', function () {
     Storage::fake('public');
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
     $document = Document::factory()->create(['file_path' => 'documents/edital.pdf']);
     Storage::disk('public')->put($document->file_path, 'fake');
@@ -321,7 +309,7 @@ test('pickExistingFile reuses a path already in the media library instead of upl
 
 test('pickExistingCoverImage reuses a path already in the media library instead of uploading again', function () {
     Storage::fake('public');
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
     $other = Event::factory()->create(['cover_image' => 'events/outro/capa.jpg']);
     Storage::disk('public')->put($other->cover_image, 'fake');
@@ -340,7 +328,7 @@ test('pickExistingCoverImage reuses a path already in the media library instead 
 
 test('editing an event keeps its existing cover image and file when nothing is changed', function () {
     Storage::fake('public');
-    actingAsRoleForEvents('Administrador');
+    actingAsRole('Administrador');
     $category = EventCategory::factory()->create();
     $event = Event::factory()->create([
         'event_category_id' => $category->id,

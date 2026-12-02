@@ -4,28 +4,16 @@ use App\Livewire\Admin\Trainings\TrainingForm;
 use App\Livewire\Admin\Trainings\TrainingIndex;
 use App\Models\Training;
 use App\Models\TrainingCategory;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-function actingAsRoleForTrainings(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can view the trainings management page', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.trainings.index'))->assertStatus(200);
 });
 
 test('creating a training saves its link and workload', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(TrainingForm::class)
         ->set('title', 'LGPD na Prática')
@@ -41,7 +29,7 @@ test('creating a training saves its link and workload', function () {
 });
 
 test('creating a training without any link is rejected', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(TrainingForm::class)
         ->set('title', 'Sem Link')
@@ -53,7 +41,7 @@ test('creating a training without any link is rejected', function () {
 });
 
 test('creating a training with multiple links saves each one with its label', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(TrainingForm::class)
         ->set('title', 'Curso com Etapas')
@@ -73,7 +61,7 @@ test('creating a training with multiple links saves each one with its label', fu
 });
 
 test('removeLink discards the link row and blank rows are ignored on save', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(TrainingForm::class)
         ->set('title', 'Curso com Linha Vazia')
@@ -88,7 +76,7 @@ test('removeLink discards the link row and blank rows are ignored on save', func
 });
 
 test('creating a training with a non-existent category is rejected', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(TrainingForm::class)
         ->set('title', 'Capacitação Qualquer')
@@ -101,7 +89,7 @@ test('creating a training with a non-existent category is rejected', function ()
 });
 
 test('creating a training with a valid category saves it', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
     $category = TrainingCategory::factory()->create();
 
     Livewire::test(TrainingForm::class)
@@ -115,7 +103,7 @@ test('creating a training with a valid category saves it', function () {
 });
 
 test('a Defensor cannot publish a training', function () {
-    actingAsRoleForTrainings('Defensor');
+    actingAsRole('Defensor');
     $training = Training::factory()->create(['is_published' => false]);
 
     Livewire::test(TrainingIndex::class)->call('togglePublish', $training->id);
@@ -124,7 +112,7 @@ test('a Defensor cannot publish a training', function () {
 });
 
 test('an Administrador can delete a training', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
     $training = Training::factory()->create();
 
     Livewire::test(TrainingIndex::class)->call('delete', $training->id);
@@ -133,7 +121,7 @@ test('an Administrador can delete a training', function () {
 });
 
 test('bulkPublish publishes only the selected draft trainings and leaves others untouched', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
     $draft1 = Training::factory()->create(['is_published' => false]);
     $draft2 = Training::factory()->create(['is_published' => false]);
     $notSelected = Training::factory()->create(['is_published' => false]);
@@ -148,7 +136,7 @@ test('bulkPublish publishes only the selected draft trainings and leaves others 
 });
 
 test('bulkUnpublish unpublishes only the selected published trainings', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
     $published = Training::factory()->create(['is_published' => true]);
     $notSelected = Training::factory()->create(['is_published' => true]);
 
@@ -161,7 +149,7 @@ test('bulkUnpublish unpublishes only the selected published trainings', function
 });
 
 test('a Defensor cannot bulk publish or bulk unpublish trainings', function () {
-    actingAsRoleForTrainings('Defensor');
+    actingAsRole('Defensor');
     $draft = Training::factory()->create(['is_published' => false]);
     $published = Training::factory()->create(['is_published' => true]);
 
@@ -173,7 +161,7 @@ test('a Defensor cannot bulk publish or bulk unpublish trainings', function () {
 });
 
 test('bulkDelete removes every selected training and clears the selection', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
     $training1 = Training::factory()->create();
     $training2 = Training::factory()->create();
 
@@ -187,7 +175,7 @@ test('bulkDelete removes every selected training and clears the selection', func
 });
 
 test('a Defensor cannot bulk delete trainings', function () {
-    actingAsRoleForTrainings('Defensor');
+    actingAsRole('Defensor');
     $training = Training::factory()->create();
 
     Livewire::test(TrainingIndex::class)->set('selected', [$training->id])->call('bulkDelete');
@@ -196,7 +184,7 @@ test('a Defensor cannot bulk delete trainings', function () {
 });
 
 test('toggleSelectAllOnPage selects then deselects every training on the current page', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
     Training::factory()->count(3)->create();
 
     $component = Livewire::test(TrainingIndex::class)->call('toggleSelectAllOnPage');
@@ -207,7 +195,7 @@ test('toggleSelectAllOnPage selects then deselects every training on the current
 });
 
 test('searching filters the trainings table by title', function () {
-    actingAsRoleForTrainings('Administrador');
+    actingAsRole('Administrador');
     Training::factory()->create(['title' => 'Capacitação em LGPD']);
     Training::factory()->create(['title' => 'Outro Assunto']);
 

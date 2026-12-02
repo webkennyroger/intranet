@@ -2,29 +2,17 @@
 
 use App\Livewire\Admin\Videos\VideoForm;
 use App\Livewire\Admin\Videos\VideoIndex;
-use App\Models\User;
 use App\Models\Video;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-function actingAsRoleForVideos(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can view the videos management page', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.videos.index'))->assertStatus(200);
 });
 
 test('creating a video saves it with the given url', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(VideoForm::class)
         ->set('title', 'Boas Práticas 2026')
@@ -38,7 +26,7 @@ test('creating a video saves it with the given url', function () {
 });
 
 test('creating a video with an invalid url is rejected', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(VideoForm::class)
         ->set('title', 'Vídeo Inválido')
@@ -50,7 +38,7 @@ test('creating a video with an invalid url is rejected', function () {
 });
 
 test('a Defensor cannot publish a video', function () {
-    actingAsRoleForVideos('Defensor');
+    actingAsRole('Defensor');
     $video = Video::factory()->create(['is_published' => false]);
 
     Livewire::test(VideoIndex::class)->call('togglePublish', $video->id);
@@ -59,7 +47,7 @@ test('a Defensor cannot publish a video', function () {
 });
 
 test('an Administrador can delete a video', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
     $video = Video::factory()->create();
 
     Livewire::test(VideoIndex::class)->call('delete', $video->id);
@@ -68,7 +56,7 @@ test('an Administrador can delete a video', function () {
 });
 
 test('bulkPublish publishes only the selected draft videos and leaves others untouched', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
     $draft1 = Video::factory()->create(['is_published' => false]);
     $draft2 = Video::factory()->create(['is_published' => false]);
     $notSelected = Video::factory()->create(['is_published' => false]);
@@ -83,7 +71,7 @@ test('bulkPublish publishes only the selected draft videos and leaves others unt
 });
 
 test('bulkUnpublish unpublishes only the selected published videos', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
     $published = Video::factory()->create(['is_published' => true]);
     $notSelected = Video::factory()->create(['is_published' => true]);
 
@@ -96,7 +84,7 @@ test('bulkUnpublish unpublishes only the selected published videos', function ()
 });
 
 test('a Defensor cannot bulk publish or bulk unpublish videos', function () {
-    actingAsRoleForVideos('Defensor');
+    actingAsRole('Defensor');
     $draft = Video::factory()->create(['is_published' => false]);
     $published = Video::factory()->create(['is_published' => true]);
 
@@ -108,7 +96,7 @@ test('a Defensor cannot bulk publish or bulk unpublish videos', function () {
 });
 
 test('bulkDelete removes every selected video and clears the selection', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
     $video1 = Video::factory()->create();
     $video2 = Video::factory()->create();
 
@@ -122,7 +110,7 @@ test('bulkDelete removes every selected video and clears the selection', functio
 });
 
 test('a Defensor cannot bulk delete videos', function () {
-    actingAsRoleForVideos('Defensor');
+    actingAsRole('Defensor');
     $video = Video::factory()->create();
 
     Livewire::test(VideoIndex::class)->set('selected', [$video->id])->call('bulkDelete');
@@ -131,7 +119,7 @@ test('a Defensor cannot bulk delete videos', function () {
 });
 
 test('toggleSelectAllOnPage selects then deselects every video on the current page', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
     Video::factory()->count(3)->create();
 
     $component = Livewire::test(VideoIndex::class)->call('toggleSelectAllOnPage');
@@ -142,7 +130,7 @@ test('toggleSelectAllOnPage selects then deselects every video on the current pa
 });
 
 test('searching filters the videos table by title', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
     Video::factory()->create(['title' => 'Tutorial do Sistema']);
     Video::factory()->create(['title' => 'Outro Assunto']);
 
@@ -153,7 +141,7 @@ test('searching filters the videos table by title', function () {
 });
 
 test('filtering by status shows only published or only draft videos', function () {
-    actingAsRoleForVideos('Administrador');
+    actingAsRole('Administrador');
     Video::factory()->create(['title' => 'Vídeo Publicado', 'is_published' => true]);
     Video::factory()->create(['title' => 'Vídeo Rascunho', 'is_published' => false]);
 

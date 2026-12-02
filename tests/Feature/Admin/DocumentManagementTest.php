@@ -3,31 +3,19 @@
 use App\Livewire\Admin\Documents\DocumentForm;
 use App\Livewire\Admin\Documents\DocumentIndex;
 use App\Models\Document;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
-function actingAsRoleForDocuments(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can view the documents management page', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.documents.index'))->assertStatus(200);
 });
 
 test('creating a document uploads the file and stores its path', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(DocumentForm::class)
         ->set('title', 'Regimento Interno')
@@ -41,7 +29,7 @@ test('creating a document uploads the file and stores its path', function () {
 });
 
 test('creating a document without a file is rejected', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(DocumentForm::class)
         ->set('title', 'Sem Arquivo')
@@ -53,7 +41,7 @@ test('creating a document without a file is rejected', function () {
 
 test('editing an existing document without a new file keeps the original file path', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create(['file_path' => 'documents/original.pdf']);
 
     Livewire::test(DocumentForm::class, ['document' => $document])
@@ -67,7 +55,7 @@ test('editing an existing document without a new file keeps the original file pa
 
 test('dropping more than one file at once creates one document per file, titled after the file name', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(DocumentForm::class)
         ->set('files', [
@@ -88,7 +76,7 @@ test('dropping more than one file at once creates one document per file, titled 
 
 test('picking an existing file reuses its path instead of storing a new upload', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $existing = Document::factory()->create(['title' => 'Edital Anterior', 'file_path' => 'documents/edital-anterior.pdf']);
     Storage::disk('public')->put($existing->file_path, 'fake');
 
@@ -106,7 +94,7 @@ test('picking an existing file reuses its path instead of storing a new upload',
 
 test('existing file search filters by name', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $a = Document::factory()->create(['title' => 'Edital de Licitação', 'file_path' => 'documents/a.pdf']);
     $b = Document::factory()->create(['title' => 'Outro Assunto', 'file_path' => 'documents/b.pdf']);
     Storage::disk('public')->put($a->file_path, 'fake');
@@ -120,7 +108,7 @@ test('existing file search filters by name', function () {
 });
 
 test('choosing to reuse an existing file but not picking one is rejected', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(DocumentForm::class)
         ->set('title', 'Sem Arquivo Nenhum')
@@ -132,7 +120,7 @@ test('choosing to reuse an existing file but not picking one is rejected', funct
 });
 
 test('creating a document with only a link stores no file and treats it as external', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(DocumentForm::class)
         ->set('title', 'Portal da Transparência')
@@ -150,7 +138,7 @@ test('creating a document with only a link stores no file and treats it as exter
 });
 
 test('an invalid link is rejected', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(DocumentForm::class)
         ->set('title', 'Link Inválido')
@@ -163,7 +151,7 @@ test('an invalid link is rejected', function () {
 
 test('a plain text description does not make a document an external link', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create(['description' => 'Resumo normal, não é um link.', 'file_path' => 'documents/edital.pdf', 'link' => null]);
     Storage::disk('public')->put($document->file_path, 'fake');
 
@@ -174,7 +162,7 @@ test('a plain text description does not make a document an external link', funct
 
 test('a document can have both a file and a link at the same time', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create(['file_path' => 'documents/edital.pdf', 'link' => 'https://exemplo.gov.br/pagina']);
     Storage::disk('public')->put($document->file_path, 'fake');
 
@@ -186,7 +174,7 @@ test('a document can have both a file and a link at the same time', function () 
 
 test('a document with an uploaded PDF and no link reports the pdf icon and the storage url', function () {
     Storage::fake('public');
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create(['file_path' => 'documents/edital.pdf', 'link' => null]);
     Storage::disk('public')->put($document->file_path, 'fake');
 
@@ -196,7 +184,7 @@ test('a document with an uploaded PDF and no link reports the pdf icon and the s
 });
 
 test('a Defensor cannot publish a document', function () {
-    actingAsRoleForDocuments('Defensor');
+    actingAsRole('Defensor');
     $document = Document::factory()->create(['is_published' => false]);
 
     Livewire::test(DocumentIndex::class)->call('togglePublish', $document->id);
@@ -205,7 +193,7 @@ test('a Defensor cannot publish a document', function () {
 });
 
 test('an Administrador can publish a document', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create(['is_published' => false]);
 
     Livewire::test(DocumentIndex::class)->call('togglePublish', $document->id);
@@ -214,7 +202,7 @@ test('an Administrador can publish a document', function () {
 });
 
 test('a Defensor cannot delete a document', function () {
-    actingAsRoleForDocuments('Defensor');
+    actingAsRole('Defensor');
     $document = Document::factory()->create();
 
     Livewire::test(DocumentIndex::class)->call('delete', $document->id);
@@ -223,7 +211,7 @@ test('a Defensor cannot delete a document', function () {
 });
 
 test('an Administrador can delete a document', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create();
 
     Livewire::test(DocumentIndex::class)->call('delete', $document->id);
@@ -232,7 +220,7 @@ test('an Administrador can delete a document', function () {
 });
 
 test('bulkPublish publishes only the selected draft documents and leaves others untouched', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $draft1 = Document::factory()->create(['is_published' => false]);
     $draft2 = Document::factory()->create(['is_published' => false]);
     $notSelected = Document::factory()->create(['is_published' => false]);
@@ -247,7 +235,7 @@ test('bulkPublish publishes only the selected draft documents and leaves others 
 });
 
 test('bulkUnpublish unpublishes only the selected published documents', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $published = Document::factory()->create(['is_published' => true]);
     $notSelected = Document::factory()->create(['is_published' => true]);
 
@@ -260,7 +248,7 @@ test('bulkUnpublish unpublishes only the selected published documents', function
 });
 
 test('a Defensor cannot bulk publish or bulk unpublish documents', function () {
-    actingAsRoleForDocuments('Defensor');
+    actingAsRole('Defensor');
     $draft = Document::factory()->create(['is_published' => false]);
     $published = Document::factory()->create(['is_published' => true]);
 
@@ -272,7 +260,7 @@ test('a Defensor cannot bulk publish or bulk unpublish documents', function () {
 });
 
 test('bulkDelete removes every selected document and clears the selection', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     $document1 = Document::factory()->create();
     $document2 = Document::factory()->create();
 
@@ -286,7 +274,7 @@ test('bulkDelete removes every selected document and clears the selection', func
 });
 
 test('a Defensor cannot bulk delete documents', function () {
-    actingAsRoleForDocuments('Defensor');
+    actingAsRole('Defensor');
     $document = Document::factory()->create();
 
     Livewire::test(DocumentIndex::class)->set('selected', [$document->id])->call('bulkDelete');
@@ -295,7 +283,7 @@ test('a Defensor cannot bulk delete documents', function () {
 });
 
 test('toggleSelectAllOnPage selects then deselects every document on the current page', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     Document::factory()->count(3)->create();
 
     $component = Livewire::test(DocumentIndex::class)->call('toggleSelectAllOnPage');
@@ -306,7 +294,7 @@ test('toggleSelectAllOnPage selects then deselects every document on the current
 });
 
 test('searching filters the documents table by title', function () {
-    actingAsRoleForDocuments('Administrador');
+    actingAsRole('Administrador');
     Document::factory()->create(['title' => 'Edital de Licitação']);
     Document::factory()->create(['title' => 'Outro Assunto']);
 

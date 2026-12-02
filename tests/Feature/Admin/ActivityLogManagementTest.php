@@ -4,39 +4,28 @@ use App\Livewire\Admin\ActivityLogIndex;
 use App\Models\ActivityLog;
 use App\Models\Article;
 use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-function actingAsRoleForActivityLog(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('a Super Administrador can view the activity log page', function () {
-    actingAsRoleForActivityLog('Super Administrador');
+    actingAsRole('Super Administrador');
 
     $this->get(route('admin.activity-log.index'))->assertStatus(200);
 });
 
 test('an Administrador is forbidden from the activity log page', function () {
-    actingAsRoleForActivityLog('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.activity-log.index'))->assertStatus(403);
 });
 
 test('a Defensor is forbidden from the activity log page', function () {
-    actingAsRoleForActivityLog('Defensor');
+    actingAsRole('Defensor');
 
     $this->get(route('admin.activity-log.index'))->assertStatus(403);
 });
 
 test('the list shows every log entry ordered by newest first', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     $article = Article::factory()->create();
     $older = ActivityLog::create(['action' => 'created', 'description' => 'Primeiro Registro', 'user_id' => $admin->id, 'subject_type' => Article::class, 'subject_id' => $article->id]);
     $older->forceFill(['created_at' => now()->subDay()])->saveQuietly();
@@ -48,7 +37,7 @@ test('the list shows every log entry ordered by newest first', function () {
 });
 
 test('search filters by description', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     ActivityLog::create(['action' => 'created', 'description' => 'Mural "Boletim" criado(a)', 'user_id' => $admin->id]);
     ActivityLog::create(['action' => 'created', 'description' => 'Documento "Edital" criado(a)', 'user_id' => $admin->id]);
 
@@ -59,7 +48,7 @@ test('search filters by description', function () {
 });
 
 test('action filter narrows the list to a single action', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     ActivityLog::create(['action' => 'created', 'description' => 'Criação aqui', 'user_id' => $admin->id]);
     ActivityLog::create(['action' => 'deleted', 'description' => 'Exclusão aqui', 'user_id' => $admin->id]);
 
@@ -70,7 +59,7 @@ test('action filter narrows the list to a single action', function () {
 });
 
 test('type filter narrows the list to a single subject type', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     $article = Article::factory()->create();
     ActivityLog::create(['action' => 'created', 'description' => 'No mural', 'user_id' => $admin->id, 'subject_type' => Article::class, 'subject_id' => $article->id]);
     ActivityLog::create(['action' => 'created', 'description' => 'No usuario', 'user_id' => $admin->id, 'subject_type' => User::class, 'subject_id' => $admin->id]);
@@ -82,7 +71,7 @@ test('type filter narrows the list to a single subject type', function () {
 });
 
 test('applying a custom date range narrows the list to that interval', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     $inside = ActivityLog::create(['action' => 'created', 'description' => 'Dentro do intervalo', 'user_id' => $admin->id]);
     $inside->forceFill(['created_at' => '2026-05-10 12:00:00'])->saveQuietly();
     $outside = ActivityLog::create(['action' => 'created', 'description' => 'Fora do intervalo', 'user_id' => $admin->id]);
@@ -97,7 +86,7 @@ test('applying a custom date range narrows the list to that interval', function 
 });
 
 test('applying a custom date range requires the end date on or after the start date', function () {
-    actingAsRoleForActivityLog('Super Administrador');
+    actingAsRole('Super Administrador');
 
     Livewire::test(ActivityLogIndex::class)
         ->set('dateFrom', '2026-05-31')
@@ -107,7 +96,7 @@ test('applying a custom date range requires the end date on or after the start d
 });
 
 test('clearing the date range removes it from the filter', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     $log = ActivityLog::create(['action' => 'created', 'description' => 'Registro antigo', 'user_id' => $admin->id]);
     $log->forceFill(['created_at' => '2026-01-01 12:00:00'])->saveQuietly();
 
@@ -121,7 +110,7 @@ test('clearing the date range removes it from the filter', function () {
 });
 
 test('opening a log detail exposes it to the view', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     $log = ActivityLog::create(['action' => 'created', 'description' => 'Detalhe aqui', 'user_id' => $admin->id]);
 
     Livewire::test(ActivityLogIndex::class)
@@ -131,7 +120,7 @@ test('opening a log detail exposes it to the view', function () {
 });
 
 test('exporting to Excel returns a downloadable xlsx response scoped to the action filter', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     ActivityLog::create(['action' => 'created', 'description' => 'Criação aqui', 'user_id' => $admin->id]);
     ActivityLog::create(['action' => 'deleted', 'description' => 'Exclusão aqui', 'user_id' => $admin->id]);
 
@@ -143,7 +132,7 @@ test('exporting to Excel returns a downloadable xlsx response scoped to the acti
 });
 
 test('exporting to PDF returns a downloadable pdf response', function () {
-    $admin = actingAsRoleForActivityLog('Super Administrador');
+    $admin = actingAsRole('Super Administrador');
     ActivityLog::create(['action' => 'created', 'description' => 'Criação aqui', 'user_id' => $admin->id]);
 
     $response = app(ActivityLogIndex::class)->exportPdf();

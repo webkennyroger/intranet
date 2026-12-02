@@ -7,30 +7,20 @@ use App\Models\User;
 use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-function actingAsRoleForCouncil(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('a Defensor can view the council admin page', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
 
     $this->get(route('admin.council.index'))->assertStatus(200);
 });
 
 test('an Administrador is forbidden from the council admin page', function () {
-    actingAsRoleForCouncil('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.council.index'))->assertStatus(403);
 });
 
 test('creating a council process stores it without a link by default', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
 
     Livewire::test(CouncilProcessForm::class)
         ->set('seiNumber', '2026.0.000000001-0')
@@ -48,7 +38,7 @@ test('creating a council process stores it without a link by default', function 
 });
 
 test('creating a council process with a link stores it', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
 
     Livewire::test(CouncilProcessForm::class)
         ->set('seiNumber', '2026.0.000000002-1')
@@ -64,7 +54,7 @@ test('creating a council process with a link stores it', function () {
 });
 
 test('an invalid external url is rejected', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
 
     Livewire::test(CouncilProcessForm::class)
         ->set('seiNumber', '2026.0.000000003-2')
@@ -79,7 +69,7 @@ test('an invalid external url is rejected', function () {
 });
 
 test('creating a council process without the required fields is rejected', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
 
     Livewire::test(CouncilProcessForm::class)
         ->set('seiNumber', '')
@@ -88,7 +78,7 @@ test('creating a council process without the required fields is rejected', funct
 });
 
 test('editing an existing council process updates it', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     $process = CouncilProcess::factory()->create(['subject' => 'Assunto Antigo']);
 
     Livewire::test(CouncilProcessForm::class, ['process' => $process])
@@ -115,7 +105,7 @@ test('a non-Defensor cannot create or update a council process directly', functi
 });
 
 test('toggling publish status flips a council process between published and draft', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     $process = CouncilProcess::factory()->create(['is_published' => true]);
 
     Livewire::test(CouncilMemberIndex::class)->call('togglePublish', $process->id);
@@ -126,7 +116,7 @@ test('toggling publish status flips a council process between published and draf
 });
 
 test('deleting a council process removes it', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     $process = CouncilProcess::factory()->create();
 
     Livewire::test(CouncilMemberIndex::class)->call('deleteProcess', $process->id);
@@ -135,7 +125,7 @@ test('deleting a council process removes it', function () {
 });
 
 test('bulkPublish publishes only the selected draft processes and leaves others untouched', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     $draft1 = CouncilProcess::factory()->create(['is_published' => false]);
     $draft2 = CouncilProcess::factory()->create(['is_published' => false]);
     $notSelected = CouncilProcess::factory()->create(['is_published' => false]);
@@ -150,7 +140,7 @@ test('bulkPublish publishes only the selected draft processes and leaves others 
 });
 
 test('bulkDeleteProcesses removes every selected process and clears the selection', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     $process1 = CouncilProcess::factory()->create();
     $process2 = CouncilProcess::factory()->create();
 
@@ -164,7 +154,7 @@ test('bulkDeleteProcesses removes every selected process and clears the selectio
 });
 
 test('toggleSelectAllProcessesOnPage selects then deselects every process on the current page', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     CouncilProcess::factory()->count(3)->create();
 
     $component = Livewire::test(CouncilMemberIndex::class)->call('toggleSelectAllProcessesOnPage');
@@ -175,7 +165,7 @@ test('toggleSelectAllProcessesOnPage selects then deselects every process on the
 });
 
 test('searching filters the council processes table by sei number, subject, assigned-to or interested party', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     CouncilProcess::factory()->create(['sei_number' => '2026.0.000000005-4', 'subject' => 'Processo Especial']);
     CouncilProcess::factory()->create(['sei_number' => '2026.0.000000006-5', 'subject' => 'Outro Assunto']);
 
@@ -186,7 +176,7 @@ test('searching filters the council processes table by sei number, subject, assi
 });
 
 test('the council processes table is ordered by sei number, newest first', function () {
-    actingAsRoleForCouncil('Defensor');
+    actingAsRole('Defensor');
     CouncilProcess::factory()->create(['sei_number' => '2024.0.000000001-0']);
     CouncilProcess::factory()->create(['sei_number' => '2025.0.000000002-0']);
 

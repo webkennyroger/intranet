@@ -2,44 +2,32 @@
 
 use App\Livewire\Admin\Appearance\AppearanceForm;
 use App\Models\SiteSetting;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
-
-function actingAsRoleForAppearance(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
 
 test('the default site setting uses green as the primary color', function () {
     expect(SiteSetting::current()->primary_color)->toBe('#00C950');
 });
 
 test('a Super Administrador can view the appearance settings page', function () {
-    actingAsRoleForAppearance('Super Administrador');
+    actingAsRole('Super Administrador');
 
     $this->get(route('admin.appearance.edit'))->assertStatus(200);
 });
 
 test('an Administrador cannot view the appearance settings page', function () {
-    actingAsRoleForAppearance('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.appearance.edit'))->assertStatus(403);
 });
 
 test('a Defensor cannot view the appearance settings page', function () {
-    actingAsRoleForAppearance('Defensor');
+    actingAsRole('Defensor');
 
     $this->get(route('admin.appearance.edit'))->assertStatus(403);
 });
 
 test('a Super Administrador can update the primary color', function () {
-    actingAsRoleForAppearance('Super Administrador');
+    actingAsRole('Super Administrador');
 
     Livewire::test(AppearanceForm::class)
         ->set('primaryColor', '#ec4899')
@@ -50,7 +38,7 @@ test('a Super Administrador can update the primary color', function () {
 });
 
 test('saving requires the appearance.update permission', function () {
-    actingAsRoleForAppearance('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(AppearanceForm::class)
         ->set('primaryColor', '#EC4899')
@@ -61,7 +49,7 @@ test('saving requires the appearance.update permission', function () {
 });
 
 test('an invalid hex color is rejected', function () {
-    actingAsRoleForAppearance('Super Administrador');
+    actingAsRole('Super Administrador');
 
     Livewire::test(AppearanceForm::class)
         ->set('primaryColor', 'not-a-color')
@@ -72,7 +60,7 @@ test('an invalid hex color is rejected', function () {
 });
 
 test('white is not offered as an accent color option, since buttons/links in white would be invisible on white cards', function () {
-    actingAsRoleForAppearance('Super Administrador');
+    actingAsRole('Super Administrador');
 
     $html = $this->get(route('admin.appearance.edit'))->getContent();
 
@@ -80,7 +68,7 @@ test('white is not offered as an accent color option, since buttons/links in whi
 });
 
 test('the page offers only the primary color, none of the removed chrome options', function () {
-    actingAsRoleForAppearance('Super Administrador');
+    actingAsRole('Super Administrador');
 
     $this->get(route('admin.appearance.edit'))
         ->assertSee('Cor de destaque')
@@ -92,7 +80,7 @@ test('the page offers only the primary color, none of the removed chrome options
 
 test('the admin layout derives the sidebar active highlight from the saved primary color', function () {
     SiteSetting::current()->update(['primary_color' => '#2563EB']);
-    actingAsRoleForAppearance('Super Administrador');
+    actingAsRole('Super Administrador');
 
     $this->get(route('admin.users.index'))
         ->assertSee('--admin-primary: #2563EB', false)
@@ -104,7 +92,7 @@ test('the admin layout derives the sidebar active highlight from the saved prima
 
 test('the public site layout reflects the saved primary color', function () {
     SiteSetting::current()->update(['primary_color' => '#EC4899']);
-    actingAsRoleForAppearance('Defensor');
+    actingAsRole('Defensor');
 
     $this->get(route('inicio'))
         ->assertSee('--brand-primary: #EC4899', false);

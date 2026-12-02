@@ -1,20 +1,14 @@
 <?php
 
 use App\Models\Article;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
-
-/**
- * Imagem já existente em storage/, reaproveitada só como fonte de teste
- * (nunca escrita/alterada) pra não depender de rede externa pra inserir
- * imagem no editor.
- */
-const TEST_IMAGE_PATH = '/storage/articles/body/W3XFdT5qLvU689MSmFQIwhMU4aJH32Og8tPcMF9Y.png';
 
 beforeEach(function () {
-    $this->seed(AclSeeder::class);
-    $this->admin = User::factory()->create();
-    $this->admin->assignRole('Administrador');
+    $this->admin = actingAsRole('Administrador');
+
+    // Imagem gerada na hora (publicTestImage(), em tests/Pest.php) pra inserir
+    // no editor sem depender de rede externa nem de um upload já existente em
+    // storage/ (que não existe num clone novo nem no CI).
+    $this->imageUrl = '/storage/'.publicTestImage();
 
     $this->article = Article::factory()->create([
         'title' => 'Artigo de teste do editor',
@@ -201,7 +195,7 @@ test('inserir imagem, alinhar à esquerda/direita (float) e redimensionar funcio
     // instabilidade do fill() do Playwright nesse input específico (gerado
     // dinamicamente dentro de uma barrinha posicionada em absolute).
     $page->script(
-        "document.querySelector('input[placeholder=\"https://\"]:not([x-model])').value = ".json_encode(TEST_IMAGE_PATH)
+        "document.querySelector('input[placeholder=\"https://\"]:not([x-model])').value = ".json_encode($this->imageUrl)
     );
     $page->click('[title="Apply"]');
 
@@ -254,7 +248,7 @@ test('arrastar a imagem para o lado de um parágrafo flutua ela com float corret
     $page->click('[data-tip="Inserir imagem"]');
     $page->click('[title="Upload from URL"]');
     $page->script(
-        "document.querySelector('input[placeholder=\"https://\"]:not([x-model])').value = ".json_encode(TEST_IMAGE_PATH)
+        "document.querySelector('input[placeholder=\"https://\"]:not([x-model])').value = ".json_encode($this->imageUrl)
     );
     $page->click('[title="Apply"]');
     $page->assertSourceHas('<img');

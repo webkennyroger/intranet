@@ -3,22 +3,10 @@
 use App\Livewire\Admin\Trainings\TrainingIndex;
 use App\Models\Training;
 use App\Models\TrainingCategory;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-function actingAsRoleForTrainingCategories(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can create a training category', function () {
-    actingAsRoleForTrainingCategories('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(TrainingIndex::class)
         ->set('categoryName', 'Treinamento')
@@ -35,7 +23,7 @@ test('an Administrador can create a training category', function () {
 });
 
 test('creating a category with a name that already exists is rejected', function () {
-    actingAsRoleForTrainingCategories('Administrador');
+    actingAsRole('Administrador');
     TrainingCategory::factory()->create(['name' => 'Curso', 'slug' => 'curso']);
 
     Livewire::test(TrainingIndex::class)
@@ -47,7 +35,7 @@ test('creating a category with a name that already exists is rejected', function
 });
 
 test('an Administrador can edit a training category', function () {
-    actingAsRoleForTrainingCategories('Administrador');
+    actingAsRole('Administrador');
     $category = TrainingCategory::factory()->create(['name' => 'Antigo', 'slug' => 'antigo', 'color' => '#000000']);
 
     Livewire::test(TrainingIndex::class)
@@ -64,7 +52,7 @@ test('an Administrador can edit a training category', function () {
 });
 
 test('an Administrador can delete a training category and its trainings become unassigned', function () {
-    actingAsRoleForTrainingCategories('Administrador');
+    actingAsRole('Administrador');
     $category = TrainingCategory::factory()->create();
     $training = Training::factory()->create(['training_category_id' => $category->id]);
 
@@ -75,7 +63,7 @@ test('an Administrador can delete a training category and its trainings become u
 });
 
 test('a Defensor cannot create, edit or delete training categories', function () {
-    actingAsRoleForTrainingCategories('Defensor');
+    actingAsRole('Defensor');
     $category = TrainingCategory::factory()->create(['name' => 'Original']);
 
     Livewire::test(TrainingIndex::class)

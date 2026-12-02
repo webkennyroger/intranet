@@ -2,8 +2,6 @@
 
 use App\Models\Photo;
 use App\Models\PhotoAlbum;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 
 /**
  * Regressão real do bug: o botão "Editar" fica dentro de um @island (a
@@ -13,14 +11,12 @@ use Database\Seeders\AclSeeder;
  * pra dentro do island, recebe o álbum certo.
  */
 test('clicking Editar loads that album\'s title and photos into the modal, instead of staying empty/stale', function () {
-    $this->seed(AclSeeder::class);
-    $admin = User::factory()->create();
-    $admin->assignRole('Administrador');
-    $this->actingAs($admin);
+    actingAsRole('Administrador');
 
     // image_path real (não o fake aleatório da factory, que 404 quando o
-    // navegador carrega o <img src> de verdade e derruba o teste).
-    $realImagePath = 'articles/body/W3XFdT5qLvU689MSmFQIwhMU4aJH32Og8tPcMF9Y.png';
+    // navegador carrega o <img src> de verdade e derruba o teste): o PNG é
+    // gerado na hora por publicTestImage(), em tests/Pest.php.
+    $realImagePath = publicTestImage();
 
     $first = PhotoAlbum::factory()->create(['title' => 'Primeiro Álbum']);
     Photo::factory()->for($first, 'album')->create(['image_path' => $realImagePath]);
@@ -40,10 +36,7 @@ test('clicking Editar loads that album\'s title and photos into the modal, inste
 });
 
 test('clicking Ver on an album opens the gallery modal with that album\'s photos', function () {
-    $this->seed(AclSeeder::class);
-    $admin = User::factory()->create();
-    $admin->assignRole('Administrador');
-    $this->actingAs($admin);
+    actingAsRole('Administrador');
 
     $album = PhotoAlbum::factory()->create(['title' => 'Álbum com Fotos']);
     Photo::factory()->for($album, 'album')->create(['caption' => 'Foto da Galeria']);

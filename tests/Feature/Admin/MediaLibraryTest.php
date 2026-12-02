@@ -9,31 +9,19 @@ use App\Models\Event;
 use App\Models\Media;
 use App\Models\Photo;
 use App\Models\PhotoAlbum;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
-function actingAsRoleForMedia(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can view the media library page', function () {
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.media.index'))->assertStatus(200);
 });
 
 test('the media library aggregates real uploaded files from every source', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $document = Document::factory()->create(['title' => 'Edital 2026']);
     Storage::disk('public')->put($document->file_path, 'fake');
@@ -50,7 +38,7 @@ test('the media library aggregates real uploaded files from every source', funct
 });
 
 test('the folder tree always shows both root groups and their real subfolders', function () {
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(MediaLibraryIndex::class)
         ->assertSee('Fotos')
@@ -61,7 +49,7 @@ test('the folder tree always shows both root groups and their real subfolders', 
 
 test('the media library aggregates event cover images and attached files', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $event = Event::factory()->create([
         'title' => 'Capacitação Anual',
@@ -78,7 +66,7 @@ test('the media library aggregates event cover images and attached files', funct
 
 test('article cover images are shown in the media library under their category folder', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $category = Category::factory()->create(['name' => 'Mural']);
     $article = Article::factory()->create(['title' => 'Artigo Com Capa', 'featured_image' => 'articles/capa.jpg']);
@@ -92,7 +80,7 @@ test('article cover images are shown in the media library under their category f
 
 test('an article without any category falls back to the Mural folder', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $article = Article::factory()->create(['title' => 'Artigo Sem Categoria', 'featured_image' => 'articles/capa.jpg']);
     Storage::disk('public')->put($article->featured_image, 'fake');
@@ -104,7 +92,7 @@ test('an article without any category falls back to the Mural folder', function 
 
 test('birthday banner images are shown in the media library under Aniversariantes', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $banner = BirthdayBanner::factory()->create(['month' => 10, 'image_path' => 'birthdays/banner.jpg']);
     Storage::disk('public')->put($banner->image_path, 'fake');
@@ -116,7 +104,7 @@ test('birthday banner images are shown in the media library under Aniversariante
 
 test('files that no longer exist on disk are skipped silently', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     Document::factory()->create(['title' => 'Documento Sem Arquivo No Disco']);
 
@@ -126,7 +114,7 @@ test('files that no longer exist on disk are skipped silently', function () {
 
 test('filtering by source only shows media from that source', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $album = PhotoAlbum::factory()->create();
     $photo = Photo::factory()->create(['photo_album_id' => $album->id, 'caption' => 'Foto Filtrada']);
@@ -143,7 +131,7 @@ test('filtering by source only shows media from that source', function () {
 
 test('searching filters media by name', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     $one = Document::factory()->create(['title' => 'Comunicado Especial']);
     Storage::disk('public')->put($one->file_path, 'fake');
@@ -160,7 +148,7 @@ test('searching filters media by name', function () {
 
 test('uploading without a source selected is rejected', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $file = UploadedFile::fake()->image('solta.jpg');
 
     Livewire::test(MediaLibraryIndex::class)
@@ -172,7 +160,7 @@ test('uploading without a source selected is rejected', function () {
 
 test('uploading a standalone file with a source selected stores it tagged under that source', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $file = UploadedFile::fake()->image('solta.jpg');
 
     Livewire::test(MediaLibraryIndex::class)
@@ -190,7 +178,7 @@ test('uploading a standalone file with a source selected stores it tagged under 
 
 test('uploading several files at once with a source selected stores one media record per file', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(MediaLibraryIndex::class)
         ->set('source', 'Documentos')
@@ -207,7 +195,7 @@ test('uploading several files at once with a source selected stores one media re
 
 test('deleting a standalone media file removes it from disk and the database', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $media = Media::factory()->create();
     Storage::disk('public')->put($media->path, 'fake');
 
@@ -219,7 +207,7 @@ test('deleting a standalone media file removes it from disk and the database', f
 
 test('deleting a photo removes it from disk and the database', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $photo = Photo::factory()->create(['photo_album_id' => $album->id]);
     Storage::disk('public')->put($photo->image_path, 'fake');
@@ -232,7 +220,7 @@ test('deleting a photo removes it from disk and the database', function () {
 
 test('deleting the album cover photo reassigns the cover to another photo', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $cover = Photo::factory()->create(['photo_album_id' => $album->id]);
     $other = Photo::factory()->create(['photo_album_id' => $album->id]);
@@ -247,7 +235,7 @@ test('deleting the album cover photo reassigns the cover to another photo', func
 
 test('uploading, deleting or renaming a plain media file without permission is forbidden', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Defensor');
+    actingAsRole('Defensor');
 
     Livewire::test(MediaLibraryIndex::class)
         ->set('source', 'articles')
@@ -272,7 +260,7 @@ test('uploading, deleting or renaming a plain media file without permission is f
 
 test('deleting a photo without permission is forbidden', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Defensor');
+    actingAsRole('Defensor');
     $album = PhotoAlbum::factory()->create();
     $photo = Photo::factory()->create(['photo_album_id' => $album->id]);
     Storage::disk('public')->put($photo->image_path, 'fake');
@@ -282,7 +270,7 @@ test('deleting a photo without permission is forbidden', function () {
 
 test('renaming a photo updates its caption', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $photo = Photo::factory()->create(['photo_album_id' => $album->id, 'caption' => 'Legenda antiga']);
     Storage::disk('public')->put($photo->image_path, 'fake');
@@ -298,7 +286,7 @@ test('renaming a photo updates its caption', function () {
 
 test('deleting a document from the media library removes it from disk and the database', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create();
     Storage::disk('public')->put($document->file_path, 'fake');
 
@@ -310,7 +298,7 @@ test('deleting a document from the media library removes it from disk and the da
 
 test('renaming a document updates its title', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $document = Document::factory()->create(['title' => 'Título antigo']);
     Storage::disk('public')->put($document->file_path, 'fake');
 
@@ -325,7 +313,7 @@ test('renaming a document updates its title', function () {
 
 test('deleting an event cover image removes only that file, keeping the event and its attachment', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $event = Event::factory()->create([
         'cover_image' => 'events/abc/capa.jpg',
         'file_path' => 'events/abc/programacao.pdf',
@@ -344,7 +332,7 @@ test('deleting an event cover image removes only that file, keeping the event an
 
 test('deleting an event attached file removes only that file, keeping the event and its cover image', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $event = Event::factory()->create([
         'cover_image' => 'events/abc/capa.jpg',
         'file_path' => 'events/abc/programacao.pdf',
@@ -363,7 +351,7 @@ test('deleting an event attached file removes only that file, keeping the event 
 
 test('deleting an event file without permission is forbidden', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Defensor');
+    actingAsRole('Defensor');
     $event = Event::factory()->create(['cover_image' => 'events/abc/capa.jpg']);
     Storage::disk('public')->put($event->cover_image, 'fake');
 
@@ -372,7 +360,7 @@ test('deleting an event file without permission is forbidden', function () {
 
 test('the generic deleteItem dispatcher routes to the right deletion by owner type', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $album = PhotoAlbum::factory()->create();
     $photo = Photo::factory()->create(['photo_album_id' => $album->id]);
     Storage::disk('public')->put($photo->image_path, 'fake');
@@ -384,7 +372,7 @@ test('the generic deleteItem dispatcher routes to the right deletion by owner ty
 
 test('bulkDelete removes every selected item regardless of owner type and clears the selection', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $media = Media::factory()->create(['path' => 'media/solta.jpg', 'source' => 'Documentos']);
     Storage::disk('public')->put($media->path, 'fake');
     $document = Document::factory()->create(['file_path' => 'documents/edital.pdf']);
@@ -404,7 +392,7 @@ test('bulkDelete removes every selected item regardless of owner type and clears
 
 test('toggleSelectAllOnPage selects then deselects every deletable item on the current page', function () {
     Storage::fake('public');
-    actingAsRoleForMedia('Administrador');
+    actingAsRole('Administrador');
     $media1 = Media::factory()->create(['path' => 'media/um.jpg']);
     $media2 = Media::factory()->create(['path' => 'media/dois.jpg']);
     Storage::disk('public')->put($media1->path, 'fake');

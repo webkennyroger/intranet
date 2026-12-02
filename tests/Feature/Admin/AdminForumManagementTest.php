@@ -2,34 +2,22 @@
 
 use App\Livewire\Admin\Forum\AdminForumIndex;
 use App\Models\ForumTopic;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-function actingAsRoleForAdminForum(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can view the admin forum moderation page', function () {
-    actingAsRoleForAdminForum('Administrador');
+    actingAsRole('Administrador');
 
     $this->get(route('admin.forum.index'))->assertOk();
 });
 
 test('a Defensor cannot view the admin forum moderation page', function () {
-    actingAsRoleForAdminForum('Defensor');
+    actingAsRole('Defensor');
 
     $this->get(route('admin.forum.index'))->assertForbidden();
 });
 
 test('an Administrador can delete any topic from the moderation page', function () {
-    actingAsRoleForAdminForum('Administrador');
+    actingAsRole('Administrador');
     $topic = ForumTopic::factory()->create();
 
     Livewire::test(AdminForumIndex::class)->call('delete', $topic->id);
@@ -38,7 +26,7 @@ test('an Administrador can delete any topic from the moderation page', function 
 });
 
 test('bulkDelete removes every selected topic and clears the selection', function () {
-    actingAsRoleForAdminForum('Administrador');
+    actingAsRole('Administrador');
     $topic1 = ForumTopic::factory()->create();
     $topic2 = ForumTopic::factory()->create();
 
@@ -52,7 +40,7 @@ test('bulkDelete removes every selected topic and clears the selection', functio
 });
 
 test('toggleSelectAllOnPage selects then deselects every topic on the current page', function () {
-    actingAsRoleForAdminForum('Administrador');
+    actingAsRole('Administrador');
     ForumTopic::factory()->count(3)->create();
 
     $component = Livewire::test(AdminForumIndex::class)->call('toggleSelectAllOnPage');
@@ -63,7 +51,7 @@ test('toggleSelectAllOnPage selects then deselects every topic on the current pa
 });
 
 test('searching filters the forum topics table by title', function () {
-    actingAsRoleForAdminForum('Administrador');
+    actingAsRole('Administrador');
     ForumTopic::factory()->create(['title' => 'Dúvida sobre férias']);
     ForumTopic::factory()->create(['title' => 'Outro Assunto']);
 

@@ -5,20 +5,9 @@ use App\Livewire\Admin\Articles\ArticleIndex;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
-
-function actingAsRole(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
 
 test('an Administrador can view the articles management page', function () {
     actingAsRole('Administrador');

@@ -3,22 +3,10 @@
 use App\Livewire\Admin\Documents\DocumentIndex;
 use App\Models\Document;
 use App\Models\DocumentCategory;
-use App\Models\User;
-use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-function actingAsRoleForDocumentCategories(string $role): User
-{
-    test()->seed(AclSeeder::class);
-    $user = User::factory()->create();
-    $user->assignRole($role);
-    test()->actingAs($user);
-
-    return $user;
-}
-
 test('an Administrador can create a document category', function () {
-    actingAsRoleForDocumentCategories('Administrador');
+    actingAsRole('Administrador');
 
     Livewire::test(DocumentIndex::class)
         ->set('categoryName', 'Portarias')
@@ -35,7 +23,7 @@ test('an Administrador can create a document category', function () {
 });
 
 test('creating a category with a name that already exists is rejected', function () {
-    actingAsRoleForDocumentCategories('Administrador');
+    actingAsRole('Administrador');
     DocumentCategory::factory()->create(['name' => 'Portarias', 'slug' => 'portarias']);
 
     Livewire::test(DocumentIndex::class)
@@ -47,7 +35,7 @@ test('creating a category with a name that already exists is rejected', function
 });
 
 test('an Administrador can edit a document category', function () {
-    actingAsRoleForDocumentCategories('Administrador');
+    actingAsRole('Administrador');
     $category = DocumentCategory::factory()->create(['name' => 'Antigo', 'slug' => 'antigo', 'color' => '#000000']);
 
     Livewire::test(DocumentIndex::class)
@@ -64,7 +52,7 @@ test('an Administrador can edit a document category', function () {
 });
 
 test('an Administrador can delete a document category and its documents become unassigned', function () {
-    actingAsRoleForDocumentCategories('Administrador');
+    actingAsRole('Administrador');
     $category = DocumentCategory::factory()->create();
     $document = Document::factory()->create(['document_category_id' => $category->id]);
 
@@ -75,7 +63,7 @@ test('an Administrador can delete a document category and its documents become u
 });
 
 test('a Defensor cannot create, edit or delete document categories', function () {
-    actingAsRoleForDocumentCategories('Defensor');
+    actingAsRole('Defensor');
     $category = DocumentCategory::factory()->create(['name' => 'Original']);
 
     Livewire::test(DocumentIndex::class)
