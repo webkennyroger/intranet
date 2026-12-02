@@ -92,18 +92,41 @@ test('a user cannot like the same article twice at the database level', function
         ->toThrow(QueryException::class);
 });
 
-test('soft-deleting an article author does not fail and the article keeps its author_id', function () {
-    // User uses SoftDeletes, so UserIndex::delete()'s $user->delete() never
-    // removes the row — no FK violation is possible. The article's
-    // author_id column is untouched; only the author() relation returns
-    // null afterward (default Eloquent behavior excludes soft-deleted
-    // related records), which is harmless since no view displays the
-    // author anywhere.
+test('soft-deleting an article author does not fail, the article keeps its author_id and the author shows as removed', function () {
+    // User usa SoftDeletes: o $user->delete() do UserIndex nunca apaga a
+    // linha, então não há violação de FK e o author_id do artigo não muda.
+    // Como a consulta normal esconde o usuário excluído, a relação author()
+    // devolve um autor "Usuário removido" (e não null), para as páginas que
+    // exibem o nome do autor não quebrarem.
     $author = User::factory()->create();
     $article = Article::factory()->create(['author_id' => $author->id]);
 
     $author->delete();
 
     expect($article->refresh()->author_id)->toBe($author->id)
-        ->and($article->author)->toBeNull();
+        ->and($article->author->name)->toBe('Usuário removido');
+});
+
+test('withLikeState adds the like count and whether the given user liked each article', function () {
+    $reader = User::factory()->create();
+    $liked = Article::factory()->create();
+    $notLiked = Article::factory()->create();
+    $liked->likedByUsers()->attach([$reader->id, User::factory()->create()->id]);
+    $notLiked->likedByUsers()->attach(User::factory()->create()->id);
+
+    [$likedResult, $notLikedResult] = Article::withLikeState($reader->id)->orderBy('id')->get();
+
+    expect($likedResult->liked_by_users_count)->toBe(2)
+        ->and($likedResult->is_liked)->toBeTrue()
+        ->and($notLikedResult->liked_by_users_count)->toBe(1)
+        ->and($notLikedResult->is_liked)->toBeFalse();
+});
+
+test('counting a view increments views_count without touching updated_at', function () {
+    $article = Article::factory()->create(['views_count' => 4, 'updated_at' => '2026-01-15 10:00:00']);
+
+    $article->incrementViews();
+
+    expect($article->refresh()->views_count)->toBe(5)
+        ->and($article->updated_at->toDateTimeString())->toBe('2026-01-15 10:00:00');
 });

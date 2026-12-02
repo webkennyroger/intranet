@@ -62,6 +62,34 @@ test('a reader can like a notícia from the notícias page', function () {
     expect($article->isLikedBy($user))->toBeTrue();
 });
 
+test('the "Mais Lidas" box ranks the notícias by views, not by likes', function () {
+    $this->seed(CategorySeeder::class);
+    $noticiaCategory = Category::where('slug', 'noticia')->first();
+    $published = ['is_published' => true, 'published_at' => now()];
+    Article::factory()->hasAttached($noticiaCategory)->create([...$published, 'title' => 'Intermediária', 'views_count' => 10]);
+    Article::factory()->hasAttached($noticiaCategory)->create([...$published, 'title' => 'Nunca aberta', 'views_count' => 0]);
+    Article::factory()->hasAttached($noticiaCategory)->create([...$published, 'title' => 'Mais lida', 'views_count' => 50]);
+    $mostLiked = Article::factory()->hasAttached($noticiaCategory)->create([...$published, 'title' => 'Mais curtida', 'views_count' => 2]);
+    $mostLiked->likedByUsers()->attach(User::factory()->count(3)->create()->pluck('id'));
+
+    $this->actingAs(User::factory()->create());
+    $popularPosts = Livewire::test(NoticiasIndex::class)->viewData('popularPosts');
+
+    expect($popularPosts->pluck('title')->all())->toBe(['Mais lida', 'Intermediária', 'Mais curtida']);
+});
+
+test('in the "Mais Lidas" box the most recent notícia comes first when views are tied', function () {
+    $this->seed(CategorySeeder::class);
+    $noticiaCategory = Category::where('slug', 'noticia')->first();
+    Article::factory()->hasAttached($noticiaCategory)->create(['title' => 'Mais antiga', 'is_published' => true, 'published_at' => now()->subDays(5)]);
+    Article::factory()->hasAttached($noticiaCategory)->create(['title' => 'Mais recente', 'is_published' => true, 'published_at' => now()]);
+
+    $this->actingAs(User::factory()->create());
+    $popularPosts = Livewire::test(NoticiasIndex::class)->viewData('popularPosts');
+
+    expect($popularPosts->pluck('title')->all())->toBe(['Mais recente', 'Mais antiga']);
+});
+
 test('the popular tags widget appears on the notícias page and links to the tag page', function () {
     $this->seed(CategorySeeder::class);
     $user = User::factory()->create();

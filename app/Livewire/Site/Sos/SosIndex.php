@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Site\Sos;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Article;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -15,7 +19,7 @@ use Livewire\WithPagination;
  */
 class SosIndex extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $search = '';
 
@@ -45,7 +49,7 @@ class SosIndex extends Component
         }
     }
 
-    private function sosQuery()
+    private function sosQuery(): Builder
     {
         return Article::published()->whereHas('categories', fn ($q) => $q->where('slug', 'sos-dpemt'));
     }
@@ -56,9 +60,9 @@ class SosIndex extends Component
      * view vindas de fora deles, só a propriedades/métodos do componente.
      */
     #[Computed]
-    public function articles()
+    public function articles(): LengthAwarePaginator
     {
-        $query = $this->sosQuery()->with('categories');
+        $query = $this->sosQuery()->withLikeState(auth()->id())->with(['categories', 'author']);
 
         if ($this->search !== '') {
             $query->where(function ($q) {
@@ -80,10 +84,10 @@ class SosIndex extends Component
             }
         }
 
-        return $query->orderByDesc('published_at')->paginate(9);
+        return $this->paginateClamped($query->orderByDesc('published_at'), 9);
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.site.sos.sos-index');
     }

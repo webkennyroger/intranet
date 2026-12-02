@@ -64,7 +64,7 @@
         <!-- Grade de notícias -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             @foreach ($this->articles as $article)
-                <article class="ui-card card hover:shadow-md transition flex flex-col">
+                <article class="ui-card card hover:shadow-md transition flex flex-col" wire:key="mural-{{ $article->id }}">
                     <!-- Capa (imagem ou cor + ícone) -->
                     <div class="p-2.5">
                         <div class="relative h-48 w-full rounded-lg flex items-center justify-center overflow-hidden" style="background-color: {{ $article->cover_color }};">
@@ -73,9 +73,9 @@
                             @endif
                             <div class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
                                 <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
-                                <button wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->isLikedBy(auth()->user()) ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
-                                    <i class="fa-{{ $article->isLikedBy(auth()->user()) ? 'solid' : 'regular' }} fa-heart"></i>
-                                    <span>{{ $article->likedByUsers()->count() }}</span>
+                                <button wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->is_liked ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
+                                    <i class="fa-{{ $article->is_liked ? 'solid' : 'regular' }} fa-heart"></i>
+                                    <span>{{ $article->liked_by_users_count }}</span>
                                 </button>
                             </div>
                             @unless ($article->featuredImageUrl())
@@ -98,7 +98,7 @@
                             <span class="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded" style="background-color: {{ $muralCategory?->lightColor() ?? 'var(--brand-primary-light, #0C4A341a)' }}; color: {{ $muralCategory?->color ?? 'var(--brand-primary, #0C4A34)' }};">{{ $muralCategory?->name ?? 'Geral' }}</span>
                         </div>
                         <div class="mt-1">
-                            <a href="{{ Route::has('mural.show') ? route('mural.show', $article) : '#' }}" class="text-lg font-medium text-slate-700 dark:text-(--text-primary) hover:text-emerald-700 focus:text-emerald-700">
+                            <a href="{{ route('mural.show', $article) }}" class="text-lg font-medium text-slate-700 dark:text-(--text-primary) hover:text-emerald-700 focus:text-emerald-700">
                                 {{ $article->title }}
                             </a>
                         </div>
@@ -109,7 +109,7 @@
                         </div>
                         <p class="my-2 grow text-left text-sm text-slate-600 dark:text-(--text-secondary) line-clamp-3">{{ $article->excerpt }}</p>
                         <div>
-                            <a href="{{ Route::has('mural.show') ? route('mural.show', $article) : '#' }}" class="inline-flex items-center justify-center rounded-full px-5 py-2 mt-4 text-sm font-bold text-white shadow-sm hover:brightness-110 active:brightness-95 transition" style="background-color: var(--brand-primary, #0C4A34);">
+                            <a href="{{ route('mural.show', $article) }}" class="inline-flex items-center justify-center rounded-full px-5 py-2 mt-4 text-sm font-bold text-white shadow-sm hover:brightness-110 active:brightness-95 transition" style="background-color: var(--brand-primary, #0C4A34);">
                                 Leia o artigo
                             </a>
                         </div>

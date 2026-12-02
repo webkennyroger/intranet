@@ -1,9 +1,9 @@
 {{--
     Card "Explore por tags": lista as tags mais usadas entre as matérias
-    publicadas. Usado nas páginas onde faz sentido como atalho de
-    navegação dentro de uma barra lateral já existente (Notícias e a
-    leitura de uma matéria) — não nas páginas de listagem em largura
-    total (Mural, SOS) nem na própria página de busca por tag.
+    publicadas. Usado nas páginas que já têm uma barra lateral, como
+    atalho de navegação (Notícias, a leitura de uma matéria e a lista de
+    matérias por tag) — não nas páginas de listagem em largura total
+    (Mural, SOS).
 --}}
 @props(['tags'])
 

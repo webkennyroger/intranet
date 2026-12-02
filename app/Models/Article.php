@@ -49,9 +49,14 @@ class Article extends Model
         return $this->belongsToMany(Category::class);
     }
 
+    /**
+     * Autor do artigo. Usuários usam soft delete e a consulta normal esconde
+     * os excluídos: nesse caso a relação devolve um autor "Usuário removido"
+     * (e não null), para nenhuma página quebrar ao ler `->author->name`.
+     */
     public function author(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'author_id');
+        return $this->belongsTo(User::class, 'author_id')->withDefault(['name' => 'Usuário removido']);
     }
 
     public function featuredImageUrl(): ?string
@@ -60,8 +65,7 @@ class Article extends Model
     }
 
     /**
-     * Tempo estimado de leitura (minutos), a 200 palavras por minuto,
-     * usado nos cards de notícia da página Início.
+     * Usuários que curtiram o artigo (tabela polimórfica `likes`).
      */
     public function likedByUsers(): MorphToMany
     {
@@ -73,9 +77,24 @@ class Article extends Model
         return $this->likedByUsers()->where('user_id', $user->id)->exists();
     }
 
+    /**
+     * Conta uma visualização sem mexer no `updated_at` (abrir o artigo não é
+     * editá-lo) nem disparar eventos do model.
+     */
     public function incrementViews(): void
     {
-        $this->increment('views_count');
+        static::withoutTimestamps(fn () => $this->incrementQuietly('views_count'));
+    }
+
+    /**
+     * Acrescenta à consulta a contagem de curtidas (`liked_by_users_count`) e
+     * se o usuário informado curtiu (`is_liked`), para os cards das listagens
+     * mostrarem as duas coisas sem uma consulta extra por artigo.
+     */
+    public function scopeWithLikeState(Builder $query, ?int $userId): Builder
+    {
+        return $query->withCount('likedByUsers')
+            ->withExists(['likedByUsers as is_liked' => fn (Builder $likes) => $likes->where('users.id', $userId)]);
     }
 
     public function scopePublished(Builder $query): Builder

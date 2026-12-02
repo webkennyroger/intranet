@@ -21,6 +21,15 @@ test('a reply belongs to its parent comment and shows up in replies', function (
         ->and($parent->replies->pluck('id')->all())->toBe([$reply->id]);
 });
 
+test('a comment whose author was deleted gets a "Usuário removido" author instead of none', function () {
+    $author = User::factory()->create();
+    $comment = Comment::factory()->create(['author_id' => $author->id]);
+
+    $author->delete();
+
+    expect($comment->refresh()->author->name)->toBe('Usuário removido');
+});
+
 test("an article's comments relation only returns top-level comments, ordered by creation", function () {
     $article = Article::factory()->create();
     $first = Comment::factory()->create(['article_id' => $article->id, 'created_at' => now()->subMinutes(5)]);

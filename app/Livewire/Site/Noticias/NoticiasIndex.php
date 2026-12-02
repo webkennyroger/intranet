@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Site\Noticias;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Article;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -15,7 +19,7 @@ use Livewire\WithPagination;
  */
 class NoticiasIndex extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $search = '';
 
@@ -45,7 +49,7 @@ class NoticiasIndex extends Component
         }
     }
 
-    private function noticiasQuery()
+    private function noticiasQuery(): Builder
     {
         return Article::published()->whereHas('categories', fn ($q) => $q->where('slug', 'noticia'));
     }
@@ -56,9 +60,9 @@ class NoticiasIndex extends Component
      * view vindas de fora deles, só a propriedades/métodos do componente.
      */
     #[Computed]
-    public function articles()
+    public function articles(): LengthAwarePaginator
     {
-        $query = $this->noticiasQuery()->with(['categories', 'author']);
+        $query = $this->noticiasQuery()->withLikeState(auth()->id())->with(['categories', 'author']);
 
         if ($this->search !== '') {
             $query->where(function ($q) {
@@ -71,10 +75,10 @@ class NoticiasIndex extends Component
             $query->whereYear('published_at', $this->year);
         }
 
-        return $query->orderByDesc('published_at')->paginate(6);
+        return $this->paginateClamped($query->orderByDesc('published_at'), 6);
     }
 
-    public function render()
+    public function render(): View
     {
         // Agrupa os anos em PHP (em vez de YEAR()/strftime() no banco) pra
         // não depender de uma função específica do driver SQLite/MySQL.
@@ -87,7 +91,9 @@ class NoticiasIndex extends Component
 
         return view('livewire.site.noticias.noticias-index', [
             'archiveYears' => $archiveYears,
-            'popularPosts' => $this->noticiasQuery()->withCount('likedByUsers')->orderByDesc('liked_by_users_count')->take(3)->get(),
+            // "Mais Lidas": ordenadas pelas visualizações (articles.views_count,
+            // somado em ArticleShow::mount); empate fica com a mais recente.
+            'popularPosts' => $this->noticiasQuery()->orderByDesc('views_count')->latest('published_at')->take(3)->get(),
             'popularTags' => Article::popularTags(),
         ]);
     }

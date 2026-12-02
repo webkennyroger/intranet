@@ -82,9 +82,9 @@
 
                         <div class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
                             <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
-                            <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->isLikedBy(auth()->user()) ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
-                                <i class="fa-{{ $article->isLikedBy(auth()->user()) ? 'solid' : 'regular' }} fa-heart"></i>
-                                <span>{{ $article->likedByUsers()->count() }}</span>
+                            <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->is_liked ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
+                                <i class="fa-{{ $article->is_liked ? 'solid' : 'regular' }} fa-heart"></i>
+                                <span>{{ $article->liked_by_users_count }}</span>
                             </button>
                         </div>
                     </div>
@@ -105,8 +105,8 @@
 
                         <div class="mt-4 flex items-center justify-between gap-2">
                             <span class="flex items-center gap-2 text-xs text-slate-600 dark:text-(--text-secondary) min-w-0">
-                                <x-ui.avatar :name="$article->author?->name" size="xs" />
-                                <span class="truncate">{{ $article->author?->name ?? '—' }}</span>
+                                <x-ui.avatar :name="$article->author->name" size="xs" />
+                                <span class="truncate">{{ $article->author->name }}</span>
                             </span>
                             <span class="shrink-0 flex items-center gap-1.5 text-xs text-slate-400 dark:text-(--text-muted)">
                                 <i class="fa-regular fa-calendar"></i>

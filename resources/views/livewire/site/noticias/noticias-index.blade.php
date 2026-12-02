@@ -124,12 +124,12 @@
                                 <span>|</span>
                                 <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
                                 <span>|</span>
-                                <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->isLikedBy(auth()->user()) ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
-                                    <i class="fa-{{ $article->isLikedBy(auth()->user()) ? 'solid' : 'regular' }} fa-heart"></i>
-                                    <span>{{ $article->likedByUsers()->count() }}</span>
+                                <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->is_liked ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
+                                    <i class="fa-{{ $article->is_liked ? 'solid' : 'regular' }} fa-heart"></i>
+                                    <span>{{ $article->liked_by_users_count }}</span>
                                 </button>
                                 <span>|</span>
-                                <span><i class="fa-regular fa-user mr-1"></i>{{ $article->author?->name ?? '—' }}</span>
+                                <span><i class="fa-regular fa-user mr-1"></i>{{ $article->author->name }}</span>
                             </div>
 
                             <p class="text-sm text-slate-600 dark:text-(--text-secondary) line-clamp-2">{{ $article->excerpt }}</p>

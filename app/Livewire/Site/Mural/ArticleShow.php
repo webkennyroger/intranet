@@ -4,6 +4,7 @@ namespace App\Livewire\Site\Mural;
 
 use App\Models\Article;
 use App\Models\Comment;
+use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
@@ -15,12 +16,12 @@ class ArticleShow extends Component
 {
     public Article $article;
 
-    #[Validate('required|string|max:2000')]
+    #[Validate('required|string|max:2000', as: 'comentário')]
     public string $newComment = '';
 
     public ?int $replyingToId = null;
 
-    #[Validate('required|string|max:2000')]
+    #[Validate('required|string|max:2000', as: 'resposta')]
     public string $newReply = '';
 
     public function mount(Article $article): void
@@ -57,6 +58,7 @@ class ArticleShow extends Component
         ]);
 
         $this->reset('newComment');
+        $this->dispatch('toast', title: 'Comentário', message: 'Comentário publicado com sucesso.', variant: 'success');
     }
 
     public function startReply(int $commentId): void
@@ -76,10 +78,11 @@ class ArticleShow extends Component
         $this->validateOnly('newReply');
 
         // $replyingToId vem de startReply(), que só recebe o id clicado na
-        // tela — confere aqui que esse comentário é mesmo deste artigo,
-        // pra uma chamada adulterada não criar uma resposta encaixada na
-        // conversa de um artigo diferente.
-        Comment::where('article_id', $this->article->id)->findOrFail($this->replyingToId);
+        // tela — confere aqui que esse comentário é mesmo deste artigo e de
+        // nível superior (só há um nível de resposta; uma resposta a uma
+        // resposta nunca apareceria na tela), pra uma chamada adulterada
+        // não criar uma resposta fora do lugar.
+        Comment::where('article_id', $this->article->id)->whereNull('parent_id')->findOrFail($this->replyingToId);
 
         Comment::create([
             'article_id' => $this->article->id,
@@ -89,6 +92,7 @@ class ArticleShow extends Component
         ]);
 
         $this->cancelReply();
+        $this->dispatch('toast', title: 'Comentário', message: 'Resposta publicada com sucesso.', variant: 'success');
     }
 
     /**
@@ -102,14 +106,21 @@ class ArticleShow extends Component
 
     public function deleteComment(int $commentId): void
     {
-        $comment = Comment::findOrFail($commentId);
+        $comment = Comment::where('article_id', $this->article->id)->findOrFail($commentId);
 
         abort_unless($this->canModerate($comment), 403);
 
         $comment->delete();
+
+        $this->dispatch(
+            'toast',
+            title: 'Comentário',
+            message: $comment->parent_id === null ? 'Comentário excluído com sucesso.' : 'Resposta excluída com sucesso.',
+            variant: 'danger',
+        );
     }
 
-    public function render()
+    public function render(): View
     {
         $relatedArticles = Article::published()
             ->whereHas('categories', fn ($query) => $query->whereIn('id', $this->article->categories->pluck('id')))
@@ -123,6 +134,6 @@ class ArticleShow extends Component
             'comments' => $this->article->comments()->with(['author', 'replies.author'])->get(),
             'relatedArticles' => $relatedArticles,
             'popularTags' => Article::popularTags(),
-        ]);
+        ])->layout('layouts.app', ['title' => $this->article->title]);
     }
 }

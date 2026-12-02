@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Site\Mural;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Article;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -14,7 +18,7 @@ use Livewire\WithPagination;
  */
 class ArticlesByTag extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $tag;
 
@@ -23,7 +27,7 @@ class ArticlesByTag extends Component
         $this->tag = $tag;
     }
 
-    private function taggedQuery()
+    private function taggedQuery(): Builder
     {
         // A tag é só o nome da categoria: filtra pela relação em vez do
         // campo `tags` (uma cópia preenchida só ao salvar a matéria, que
@@ -49,18 +53,21 @@ class ArticlesByTag extends Component
      * view vindas de fora deles, só a propriedades/métodos do componente.
      */
     #[Computed]
-    public function articles()
+    public function articles(): LengthAwarePaginator
     {
-        return $this->taggedQuery()
-            ->with('categories')
-            ->orderByDesc('published_at')
-            ->paginate(8);
+        return $this->paginateClamped(
+            $this->taggedQuery()
+                ->withLikeState(auth()->id())
+                ->with('categories')
+                ->orderByDesc('published_at'),
+            8,
+        );
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.site.mural.articles-by-tag', [
             'popularTags' => Article::popularTags(),
-        ]);
+        ])->layout('layouts.app', ['title' => 'Tag: #'.$this->tag]);
     }
 }

@@ -2,7 +2,11 @@
 
 namespace App\Livewire\Site\Mural;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Article;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -14,7 +18,7 @@ use Livewire\WithPagination;
  */
 class MuralIndex extends Component
 {
-    use WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $search = '';
 
@@ -46,7 +50,7 @@ class MuralIndex extends Component
         }
     }
 
-    private function muralQuery()
+    private function muralQuery(): Builder
     {
         return Article::published()->whereHas('categories', fn ($q) => $q->where('slug', 'mural'));
     }
@@ -57,9 +61,9 @@ class MuralIndex extends Component
      * view vindas de fora deles, só a propriedades/métodos do componente.
      */
     #[Computed]
-    public function articles()
+    public function articles(): LengthAwarePaginator
     {
-        $query = $this->muralQuery()->with('categories');
+        $query = $this->muralQuery()->withLikeState(auth()->id())->with('categories');
 
         if ($this->search !== '') {
             $query->where(function ($q) {
@@ -81,10 +85,10 @@ class MuralIndex extends Component
             }
         }
 
-        return $query->orderByDesc('published_at')->paginate(9);
+        return $this->paginateClamped($query->orderByDesc('published_at'), 9);
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.site.mural.mural-index');
     }

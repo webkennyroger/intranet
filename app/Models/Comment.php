@@ -25,9 +25,14 @@ class Comment extends Model
         return $this->belongsTo(Article::class);
     }
 
+    /**
+     * Autor do comentário. Usuários usam soft delete e a consulta normal esconde
+     * os excluídos: nesse caso a relação devolve um autor "Usuário removido"
+     * (e não null), para nenhuma página quebrar ao ler `->author->name`.
+     */
     public function author(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'author_id');
+        return $this->belongsTo(User::class, 'author_id')->withDefault(['name' => 'Usuário removido']);
     }
 
     public function parent(): BelongsTo

@@ -65,14 +65,17 @@
                 <div
                     class="prose prose-sm max-w-none dark:prose-invert [&_img]:cursor-pointer [&_img]:transition [&_img]:hover:opacity-90 after:block after:clear-both after:content-['']"
                     @click="if ($event.target.tagName === 'IMG') { window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: [{ url: $event.target.currentSrc || $event.target.src, name: $event.target.alt, type: 'image' }], index: 0 } })) }"
-                >{!! $article->body !!}</div>
+                >{!! \App\Services\HtmlSanitizer::clean($article->body) !!}</div>
 
                 <!-- Campos Personalizados -->
                 @if (! empty($article->custom_fields))
                     <div class="flex flex-col items-start gap-4 pt-2">
                         @foreach ($article->custom_fields as $field)
                             @php
-                                $isTextLink = $field['type'] === 'texto' && (str_starts_with($field['value'], 'http://') || str_starts_with($field['value'], 'https://'));
+                                // Só endereço http/https vira link: artigos antigos podem ter
+                                // "javascript:" (ou outro esquema) gravado no campo.
+                                $isWebUrl = preg_match('~^https?://~i', $field['value']) === 1;
+                                $isTextLink = $field['type'] === 'texto' && $isWebUrl;
                             @endphp
 
                             @if ($isTextLink)
@@ -80,12 +83,12 @@
                                     <i class="fa-solid fa-{{ \App\Models\Article::fileIconForPath($field['value']) }}"></i>
                                     {{ $field['label'] }}
                                 </a>
-                            @elseif ($field['type'] === 'texto')
-                                <span class="text-sm text-slate-600 dark:text-(--text-secondary)"><strong class="text-slate-800 dark:text-(--text-primary)">{{ $field['label'] }}:</strong> {{ $field['value'] }}</span>
-                            @elseif ($field['type'] === 'link')
+                            @elseif ($field['type'] === 'link' && $isWebUrl)
                                 <a href="{{ $field['value'] }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold uppercase text-white hover:brightness-110 transition" style="background-color: var(--brand-primary, #0C4A34);">
                                     <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i> {{ $field['label'] }}
                                 </a>
+                            @elseif ($field['type'] === 'texto' || $field['type'] === 'link')
+                                <span class="text-sm text-slate-600 dark:text-(--text-secondary)"><strong class="text-slate-800 dark:text-(--text-primary)">{{ $field['label'] }}:</strong> {{ $field['value'] }}</span>
                             @elseif ($field['type'] === 'arquivo')
                                 <a href="{{ \Illuminate\Support\Facades\Storage::url($field['value']) }}" target="_blank" class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold uppercase text-white hover:brightness-110 transition" style="background-color: var(--brand-primary, #0C4A34);">
                                     <i class="fa-solid fa-download text-xs"></i> {{ $field['label'] }}
@@ -121,7 +124,7 @@
                                     <p class="text-sm font-bold text-slate-800 dark:text-(--text-primary)">{{ $comment->author->name }}</p>
                                     <span class="text-[11px] text-slate-400 dark:text-(--text-muted) shrink-0">{{ $comment->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY') }}</span>
                                 </div>
-                                <p class="text-sm text-slate-600 dark:text-(--text-secondary) mt-1.5">{{ $comment->body }}</p>
+                                <p class="text-sm text-slate-600 dark:text-(--text-secondary) mt-1.5 whitespace-pre-line">{{ $comment->body }}</p>
                                 <div class="flex items-center gap-2 mt-3">
                                     <x-ui.button type="button" wire:click="startReply({{ $comment->id }})" size="sm" class="rounded-lg!">
                                         <i class="fa-solid fa-reply mr-1"></i>Responder
@@ -155,7 +158,7 @@
                                         <p class="text-sm font-bold text-slate-800 dark:text-(--text-primary)">{{ $reply->author->name }}</p>
                                         <span class="text-[11px] text-slate-400 dark:text-(--text-muted) shrink-0">{{ $reply->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY') }}</span>
                                     </div>
-                                    <p class="text-sm text-slate-600 dark:text-(--text-secondary) mt-1.5">{{ $reply->body }}</p>
+                                    <p class="text-sm text-slate-600 dark:text-(--text-secondary) mt-1.5 whitespace-pre-line">{{ $reply->body }}</p>
                                     @if ($reply->author_id === auth()->id() || auth()->user()->hasRole('Super Administrador'))
                                         <button type="button" @click="confirmAction('Excluir esta resposta?', () => $wire.deleteComment({{ $reply->id }}))" class="text-xs font-semibold text-rose-600 hover:underline mt-2">
                                             Excluir
@@ -212,7 +215,7 @@
                                         <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-(--text-muted)">
                                             <span class="inline-flex items-center gap-1">
                                                 <span class="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0" style="background-color: var(--bg-elevated);"><i class="fa-solid fa-user text-[8px]"></i></span>
-                                                {{ $related->author?->name ?? '—' }}
+                                                {{ $related->author->name }}
                                             </span>
                                             <span class="inline-flex items-center gap-1">
                                                 <span class="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0" style="background-color: var(--brand-primary-light, #0C4A341a); color: var(--brand-primary, #0C4A34);"><i class="fa-solid fa-calendar text-[8px]"></i></span>
