@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Admin\Services;
 
-use App\Livewire\Concerns\ComputesWeeklyTrend;
 use App\Models\ServiceLink;
 use App\Services\ActivityLogger;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -14,8 +14,6 @@ use Livewire\Component;
  */
 class ServiceLinkIndex extends Component
 {
-    use ComputesWeeklyTrend;
-
     public ?int $editingLinkId = null;
 
     /** @var array<int, int> */
@@ -45,6 +43,7 @@ class ServiceLinkIndex extends Component
         $link = ServiceLink::findOrFail($linkId);
         $link->delete();
         ActivityLogger::deleted($link);
+        $this->selected = array_values(array_diff($this->selected, [$linkId]));
         $this->dispatch('toast', title: 'Serviço', message: 'Serviço excluído com sucesso.', variant: 'danger');
     }
 
@@ -123,23 +122,33 @@ class ServiceLinkIndex extends Component
     }
 
     /**
-     * @param  array<int, int>  $ids
+     * Grava a nova ordem (posição na lista = valor de "order", a partir de 0).
+     * O front-end manda a lista inteira a cada drag-and-drop, então $ids só é
+     * aceito se for exatamente o conjunto completo de links: ids inteiros, sem
+     * repetição e sem faltar nenhum — dados adulterados ou fora de sincronia
+     * (ex.: outro admin criou um serviço no meio) não devem bagunçar o campo.
+     *
+     * @param  array<int, mixed>  $ids
      */
     public function reorder(array $ids): void
     {
         abort_unless(auth()->user()->can('services.update'), 403);
 
-        $existingCount = ServiceLink::whereIn('id', $ids)->count();
+        $isCompleteList = array_is_list($ids)
+            && array_all($ids, fn (mixed $id): bool => is_int($id))
+            && count($ids) === count(array_unique($ids))
+            && count($ids) === ServiceLink::count()
+            && ServiceLink::whereIn('id', $ids)->count() === count($ids);
 
-        // Confere se $ids é exatamente o conjunto completo de links, sem
-        // duplicados nem itens faltando, antes de reaplicar a ordem — o
-        // front-end manda a lista inteira a cada drag-and-drop, e dados
-        // adulterados ou fora de sincronia não devem bagunçar o campo "order".
-        abort_if($existingCount !== count(array_unique($ids)) || $existingCount !== ServiceLink::count(), 403);
+        abort_unless($isCompleteList, 403);
 
-        foreach ($ids as $position => $id) {
-            ServiceLink::whereKey($id)->update(['order' => $position]);
-        }
+        DB::transaction(function () use ($ids): void {
+            foreach ($ids as $position => $id) {
+                ServiceLink::whereKey($id)->update(['order' => $position]);
+            }
+        });
+
+        $this->dispatch('toast', title: 'Serviço', message: 'Ordem dos serviços atualizada com sucesso.', variant: 'success');
     }
 
     public function render()
@@ -151,11 +160,8 @@ class ServiceLinkIndex extends Component
             'allSelectedOnPage' => $links->isNotEmpty() && array_diff($links->pluck('id')->all(), $this->selected) === [],
             'editingLink' => $this->editingLinkId ? ServiceLink::find($this->editingLinkId) : null,
             'totalLinks' => ServiceLink::count(),
-            'totalLinksTrend' => $this->weeklyTrend(ServiceLink::query(), 'created_at'),
             'activeLinks' => ServiceLink::where('is_active', true)->count(),
-            'activeLinksTrend' => $this->weeklyTrend(ServiceLink::query()->where('is_active', true), 'created_at'),
             'inactiveLinks' => ServiceLink::where('is_active', false)->count(),
-            'inactiveLinksTrend' => $this->weeklyTrend(ServiceLink::query()->where('is_active', false), 'created_at'),
         ])->layout('layouts.admin', ['title' => 'Gerenciar Serviços']);
     }
 }

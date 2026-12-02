@@ -38,7 +38,7 @@ class TrainingForm extends Component
                 ->map(fn (array $link) => ['label' => $link['label'] ?? '', 'url' => $link['url'] ?? ''])
                 ->all();
             $this->workloadHours = (string) ($training->workload_hours ?? '');
-            $this->startsAt = $training->starts_at?->format('Y-m-d') ?? '';
+            $this->startsAt = $training->starts_at?->toDateString() ?? '';
             $this->trainingCategoryId = (string) $training->training_category_id;
         }
 
@@ -69,7 +69,7 @@ class TrainingForm extends Component
         $this->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string|max:1000',
-            'links.*.url' => 'nullable|url|max:2048',
+            'links.*.url' => 'nullable|url:http,https|max:2048',
             'links.*.label' => 'nullable|string|max:255',
             'workloadHours' => 'nullable|integer|min:1|max:1000',
             'startsAt' => 'nullable|date',
@@ -101,7 +101,14 @@ class TrainingForm extends Component
         ];
 
         if ($this->training) {
-            $changes = ActivityLogger::diff($this->training, $data);
+            // A data de início do model é um Carbon e $data a tem como "Y-m-d":
+            // comparar os dois diretamente registraria toda edição como "data
+            // alterada" (com o Carbon em UTC no histórico), então o "antes" vai
+            // no mesmo formato do "depois".
+            $changes = ActivityLogger::diff((object) [
+                ...$this->training->only(array_keys($data)),
+                'starts_at' => $this->training->starts_at?->toDateString(),
+            ], $data);
             $this->training->update($data);
             if ($changes !== []) {
                 ActivityLogger::updated($this->training, $changes);
@@ -118,6 +125,23 @@ class TrainingForm extends Component
 
         $this->dispatch('training-saved');
         $this->reset(['title', 'description', 'links', 'workloadHours', 'startsAt', 'trainingCategoryId']);
+    }
+
+    /**
+     * Nomes dos campos nas mensagens de validação (sem isto aparecem os nomes
+     * das propriedades, como "workloadHours" e "links.0.url").
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'links.*.url' => 'URL do link',
+            'links.*.label' => 'rótulo do link',
+            'workloadHours' => 'carga horária',
+            'startsAt' => 'data de início',
+            'trainingCategoryId' => 'pasta',
+        ];
     }
 
     public function render()

@@ -9,7 +9,7 @@ use Livewire\Component;
 
 /**
  * Formulário admin de criação/edição dos links de serviço exibidos na
- * barra lateral (título, ícone, URL de destino e se está ativo).
+ * página de Serviços (título, ícone, URL http/https de destino e se está ativo).
  */
 class ServiceLinkForm extends Component
 {
@@ -18,10 +18,10 @@ class ServiceLinkForm extends Component
     #[Validate('required|string|max:255')]
     public string $title = '';
 
-    #[Validate('required|regex:/^[a-z0-9-]+$/')]
+    #[Validate('required|regex:/^[a-z0-9-]+$/', as: 'ícone')]
     public string $icon = '';
 
-    #[Validate('required|url|max:2048')]
+    #[Validate('required|url:http,https|max:2048', as: 'URL')]
     public string $url = '';
 
     public bool $isActive = true;

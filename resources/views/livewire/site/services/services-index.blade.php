@@ -1,7 +1,10 @@
 {{--
     Tela de Serviços.
     Lista os links de serviços/sistemas úteis para os servidores, cada
-    um com ícone e abrindo em nova aba.
+    um com ícone e abrindo em nova aba. Só vira link quem tem URL http/https
+    (ServiceLink::safeUrl()): um endereço antigo com outro esquema (ex.:
+    "javascript:") ou o "#" de placeholder do seeder aparece como cartão
+    inerte, sem href.
 --}}
 <div class="mx-auto space-y-4">
     <!-- Cabeçalho da página -->
@@ -13,12 +16,12 @@
             Nenhum serviço cadastrado por enquanto.
         </div>
     @else
-        {{-- Cada atalho é um sistema diferente — por isso o ícone circula pela
-             mesma paleta de 26 cores da tela de Aparência (sem Branco/Preto,
-             que não funcionam como destaque de ícone), determinística pela
-             posição, sem precisar de campo novo no banco — feito "hub de
-             aplicativos" em vez de poucos tons se repetindo o tempo todo. Com
-             26 cores pra, no máximo, 24 atalhos, quase nenhuma repete. --}}
+        {{-- Cada atalho é um sistema diferente — por isso o ícone circula por uma
+             paleta de 26 cores (as 500 do Tailwind v4, sem Branco/Preto, que não
+             funcionam como destaque de ícone), determinística pela posição, sem
+             precisar de campo novo no banco — feito "hub de aplicativos" em vez
+             de poucos tons se repetindo o tempo todo. Com 26 cores pra, no
+             máximo, 24 atalhos, quase nenhuma repete. --}}
         @php
             $accentPalette = [
                 '#FB2C36', '#FF6900', '#FE9A00', '#F0B100', '#7CCF00', '#00C950', '#00BC7D',
@@ -31,12 +34,21 @@
         <!-- Grade de links de serviços -->
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
             @foreach ($links as $link)
-                @php $accent = $accentPalette[$loop->index % count($accentPalette)]; @endphp
+                @php
+                    $accent = $accentPalette[$loop->index % count($accentPalette)];
+                    $url = $link->safeUrl();
+                @endphp
                 <a
-                    href="{{ $link->url }}"
-                    target="_blank"
-                    rel="noopener"
-                    class="ui-card relative overflow-hidden flex items-center gap-4 p-4 transition hover:-translate-y-0.5 hover:shadow-lg group"
+                    @if ($url)
+                        href="{{ $url }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    @else
+                        role="link"
+                        aria-disabled="true"
+                        title="Endereço ainda não configurado"
+                    @endif
+                    class="ui-card relative overflow-hidden flex items-center gap-4 p-4 transition {{ $url ? 'group hover:-translate-y-0.5 hover:shadow-lg' : 'cursor-default' }}"
                 >
                     <span class="absolute left-0 top-0 bottom-0 w-1 scale-y-0 group-hover:scale-y-100 transition-transform" style="background-color: {{ $accent }};"></span>
 
@@ -47,7 +59,9 @@
                         {{ $link->title }}
                     </span>
 
-                    <i class="fa-solid fa-arrow-up-right-from-square absolute top-3 right-3 text-[10px] opacity-0 group-hover:opacity-50 transition" style="color: {{ $accent }};"></i>
+                    @if ($url)
+                        <i class="fa-solid fa-arrow-up-right-from-square absolute top-3 right-3 text-[10px] opacity-0 group-hover:opacity-50 transition" style="color: {{ $accent }};"></i>
+                    @endif
                 </a>
             @endforeach
         </div>

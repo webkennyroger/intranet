@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Site\Trainings;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Training;
 use App\Models\TrainingCategory;
 use Livewire\Attributes\Computed;
@@ -15,6 +16,7 @@ use Livewire\WithPagination;
  */
 class TrainingsIndex extends Component
 {
+    use ClampsPagination;
     use WithPagination;
 
     public string $search = '';
@@ -33,6 +35,7 @@ class TrainingsIndex extends Component
     public function clearFilters(): void
     {
         $this->reset('search', 'categoryId', 'period');
+        $this->resetPage();
     }
 
     public function selectCategory(int $categoryId): void
@@ -75,7 +78,7 @@ class TrainingsIndex extends Component
             }
         }
 
-        return $query->latest()->paginate(10);
+        return $this->paginateClamped($query->latest());
     }
 
     public function render()

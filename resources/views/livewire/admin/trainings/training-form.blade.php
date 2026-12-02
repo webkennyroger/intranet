@@ -2,7 +2,8 @@
     Formulário de capacitação/curso (admin), aberto em modal.
     Cadastra/edita título, descrição, um ou mais links de acesso/inscrição
     (um curso pode ter várias etapas/materiais, cada um com seu próprio
-    link), carga horária, data de início e se está publicado.
+    link http/https), pasta, carga horária e data de início. Publicar ou
+    despublicar é uma ação à parte, na tabela de capacitações.
 --}}
 <form wire:submit="save" class="space-y-5" x-on:keydown.enter="if ($event.target.tagName === 'INPUT') { $event.preventDefault(); }">
     <!-- Conteúdo -->

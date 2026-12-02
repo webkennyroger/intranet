@@ -119,6 +119,107 @@ test('the trainings list paginates at 10 per page', function () {
         ->and($component->instance()->trainings->hasMorePages())->toBeTrue();
 });
 
+test('only the http and https links of a training are rendered, each opening safely in a new tab', function () {
+    $this->actingAs(User::factory()->create());
+    Training::factory()->create([
+        'is_published' => true,
+        'links' => [
+            ['label' => 'Link Perigoso', 'url' => 'javascript:alert(document.cookie)'],
+            ['label' => 'Material Seguro', 'url' => 'https://cursos.exemplo.com/material'],
+        ],
+    ]);
+
+    Livewire::test(TrainingsIndex::class)
+        ->assertSeeHtml('href="https://cursos.exemplo.com/material"')
+        ->assertSeeHtml('target="_blank"')
+        ->assertSeeHtml('rel="noopener noreferrer"')
+        ->assertSee('Material Seguro')
+        ->assertDontSeeHtml('javascript:')
+        ->assertDontSee('Link Perigoso');
+});
+
+test('numbers the unlabeled links only among the links that are shown', function () {
+    $this->actingAs(User::factory()->create());
+    Training::factory()->create([
+        'is_published' => true,
+        'links' => [
+            ['label' => null, 'url' => 'javascript:alert(1)'],
+            ['label' => null, 'url' => 'https://cursos.exemplo.com/unico'],
+        ],
+    ]);
+
+    Livewire::test(TrainingsIndex::class)
+        ->assertSee('Acessar treinamento')
+        ->assertDontSee('Acessar 2');
+});
+
+test('a training with only an old javascript link is listed without any link', function () {
+    $this->actingAs(User::factory()->create());
+    Training::factory()->create([
+        'title' => 'Curso com Link Antigo',
+        'is_published' => true,
+        'links' => [['label' => null, 'url' => 'javascript:alert(1)']],
+    ]);
+
+    Livewire::test(TrainingsIndex::class)
+        ->assertSee('Curso com Link Antigo')
+        ->assertDontSeeHtml('javascript:')
+        ->assertDontSee('Acessar treinamento');
+});
+
+test('shows the start date of a training as dd/mm/yyyy', function () {
+    $this->actingAs(User::factory()->create());
+    Training::factory()->create(['is_published' => true, 'starts_at' => '2027-03-15']);
+
+    Livewire::test(TrainingsIndex::class)->assertSee('15/03/2027');
+});
+
+test('keys every folder button and training card so the list morphs safely', function () {
+    $this->actingAs(User::factory()->create());
+    $category = TrainingCategory::factory()->create();
+    $training = Training::factory()->create(['is_published' => true]);
+
+    Livewire::test(TrainingsIndex::class)
+        ->assertSeeHtml('wire:key="training-folder-'.$category->id.'"')
+        ->assertSeeHtml('wire:key="training-card-'.$training->id.'"');
+});
+
+test('clearing the filters goes back to the first page', function () {
+    $this->actingAs(User::factory()->create());
+    Training::factory()->count(12)->create(['title' => 'Capacitação Repetida', 'is_published' => true]);
+
+    Livewire::test(TrainingsIndex::class)
+        ->set('search', 'Repetida')
+        ->call('gotoPage', 2)
+        ->assertSet('paginators.page', 2)
+        ->call('clearFilters')
+        ->assertSet('paginators.page', 1);
+});
+
+test('goes back to the last page when the trainings on it are gone', function () {
+    $this->actingAs(User::factory()->create());
+    $trainings = Training::factory()
+        ->count(11)
+        ->sequence(fn ($sequence) => [
+            'title' => 'Capacitação '.str_pad((string) ($sequence->index + 1), 2, '0', STR_PAD_LEFT),
+            'created_at' => now()->subMinutes(30 - $sequence->index),
+            'is_published' => true,
+        ])
+        ->create();
+
+    $component = Livewire::test(TrainingsIndex::class)
+        ->call('gotoPage', 2)
+        ->assertSet('paginators.page', 2)
+        ->assertSee('Capacitação 01');
+
+    $trainings[0]->delete();
+
+    $component->call('$refresh')
+        ->assertSet('paginators.page', 1)
+        ->assertSee('Capacitação 11')
+        ->assertDontSee('Nenhuma capacitação encontrada');
+});
+
 test('each folder shows the real count of published trainings inside it', function () {
     $user = User::factory()->create();
     $this->actingAs($user);

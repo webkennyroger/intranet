@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin\Trainings;
 
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Training;
 use App\Models\TrainingCategory;
 use App\Services\ActivityLogger;
@@ -19,6 +20,7 @@ use Livewire\WithPagination;
  */
 class TrainingIndex extends Component
 {
+    use ClampsPagination;
     use WithPagination;
 
     public string $activeTab = 'capacitacoes';
@@ -157,6 +159,7 @@ class TrainingIndex extends Component
         $training = Training::findOrFail($trainingId);
         $training->delete();
         ActivityLogger::deleted($training);
+        $this->selected = array_values(array_diff($this->selected, [$trainingId]));
         $this->dispatch('toast', title: 'Capacitação', message: 'Capacitação excluída com sucesso.', variant: 'danger');
     }
 
@@ -231,15 +234,32 @@ class TrainingIndex extends Component
     #[Computed]
     public function trainings()
     {
-        return Training::with('category')
-            ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
-            ->latest()->paginate(10);
+        return $this->paginateClamped(
+            Training::with('category')
+                ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+                ->latest()
+        );
     }
 
     #[Computed]
     public function allSelectedOnPage(): bool
     {
         return $this->trainings->isNotEmpty() && array_diff($this->trainings->pluck('id')->all(), $this->selected) === [];
+    }
+
+    /**
+     * Nomes dos campos da pasta nas mensagens de validação (sem isto aparecem
+     * os nomes das propriedades, como "categoryIcon").
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'categoryName' => 'nome',
+            'categoryIcon' => 'ícone',
+            'categoryColor' => 'cor',
+        ];
     }
 
     public function render()

@@ -216,3 +216,129 @@ test('toggleSelectAllOnPage selects then deselects every service link', function
     $component->call('toggleSelectAllOnPage');
     expect($component->get('selected'))->toHaveCount(0);
 });
+
+test('rejects a service link url whose scheme is not http or https', function (string $url) {
+    actingAsRole('Administrador');
+
+    Livewire::test(ServiceLinkForm::class)
+        ->set('title', 'Link Perigoso')
+        ->set('icon', 'link')
+        ->set('url', $url)
+        ->call('save')
+        ->assertHasErrors(['url']);
+
+    expect(ServiceLink::where('title', 'Link Perigoso')->exists())->toBeFalse();
+})->with([
+    'javascript' => 'javascript:alert(1)',
+    'ftp' => 'ftp://arquivos.exemplo.com/sistema',
+    'file' => 'file://servidor/sistema',
+    'the seeder placeholder' => '#',
+]);
+
+test('accepts a service link url over http and https in any letter case', function (string $url) {
+    actingAsRole('Administrador');
+
+    Livewire::test(ServiceLinkForm::class)
+        ->set('title', 'Link Válido')
+        ->set('icon', 'link')
+        ->set('url', $url)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(ServiceLink::where('title', 'Link Válido')->sole()->url)->toBe($url);
+})->with([
+    'http' => 'http://sistema.interno/painel',
+    'https in capitals' => 'HTTPS://SISTEMA.EXEMPLO.COM/painel',
+]);
+
+test('shows the invalid url and icon errors under their fields with portuguese names', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(ServiceLinkForm::class)
+        ->set('title', 'Link Inválido')
+        ->set('icon', 'Book Open')
+        ->set('url', 'ftp://arquivos.exemplo.com/sistema')
+        ->call('save')
+        ->assertSee('O campo URL tem um formato inválido.')
+        ->assertSee('O campo ícone tem um formato inválido.');
+});
+
+test('reordering persists the new sequence starting at zero and confirms it with a toast', function () {
+    actingAsRole('Administrador');
+    $first = ServiceLink::factory()->create(['order' => 5]);
+    $second = ServiceLink::factory()->create(['order' => 7]);
+
+    Livewire::test(ServiceLinkIndex::class)
+        ->call('reorder', [$second->id, $first->id])
+        ->assertDispatched('toast', title: 'Serviço', message: 'Ordem dos serviços atualizada com sucesso.', variant: 'success');
+
+    expect($second->refresh()->order)->toBe(0)
+        ->and($first->refresh()->order)->toBe(1);
+});
+
+test('reordering rejects a list that repeats an id', function () {
+    actingAsRole('Administrador');
+    $first = ServiceLink::factory()->create(['order' => 5]);
+    $second = ServiceLink::factory()->create(['order' => 7]);
+
+    Livewire::test(ServiceLinkIndex::class)->call('reorder', [$first->id, $first->id, $second->id])->assertForbidden();
+
+    expect($first->refresh()->order)->toBe(5)
+        ->and($second->refresh()->order)->toBe(7);
+});
+
+test('reordering rejects a list with ids that are not plain integers', function (array $ids) {
+    actingAsRole('Administrador');
+    $first = ServiceLink::factory()->create(['order' => 5]);
+    $second = ServiceLink::factory()->create(['order' => 7]);
+
+    Livewire::test(ServiceLinkIndex::class)->call('reorder', $ids)->assertForbidden();
+
+    expect($first->refresh()->order)->toBe(5)
+        ->and($second->refresh()->order)->toBe(7);
+})->with([
+    'a nested array' => [[[1], [2]]],
+    'a text id' => [['um', 'dois']],
+    'an id as a float' => [[1.5, 2.5]],
+]);
+
+test('deleting a selected service link also drops it from the selection', function () {
+    actingAsRole('Administrador');
+    $deleted = ServiceLink::factory()->create();
+    $kept = ServiceLink::factory()->create();
+
+    Livewire::test(ServiceLinkIndex::class)
+        ->set('selected', [$deleted->id, $kept->id])
+        ->call('delete', $deleted->id)
+        ->assertSet('selected', [$kept->id]);
+});
+
+test('a user who can only view services sees no create, edit, toggle, delete, drag or select controls', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('services.view');
+    $this->actingAs($viewer);
+    ServiceLink::factory()->create(['title' => 'Serviço Visível']);
+
+    Livewire::test(ServiceLinkIndex::class)
+        ->assertSee('Serviço Visível')
+        ->assertDontSeeHtml('wire:click="closeForm"')
+        ->assertDontSeeHtml('wire:click="edit(')
+        ->assertDontSeeHtml('wire:click="toggleActive(')
+        ->assertDontSeeHtml('$wire.delete(')
+        ->assertDontSeeHtml('data-drag-handle')
+        ->assertDontSeeHtml('wire:model.live="selected"');
+});
+
+test('an Administrador sees every create, edit, toggle, delete, drag and select control', function () {
+    actingAsRole('Administrador');
+    ServiceLink::factory()->create();
+
+    Livewire::test(ServiceLinkIndex::class)
+        ->assertSeeHtml('wire:click="closeForm"')
+        ->assertSeeHtml('wire:click="edit(')
+        ->assertSeeHtml('wire:click="toggleActive(')
+        ->assertSeeHtml('$wire.delete(')
+        ->assertSeeHtml('data-drag-handle')
+        ->assertSeeHtml('wire:model.live="selected"');
+});

@@ -3,6 +3,7 @@
 use App\Livewire\Admin\Trainings\TrainingIndex;
 use App\Models\Training;
 use App\Models\TrainingCategory;
+use Illuminate\Support\Js;
 use Livewire\Livewire;
 
 test('an Administrador can create a training category', function () {
@@ -60,6 +61,19 @@ test('an Administrador can delete a training category and its trainings become u
 
     expect(TrainingCategory::find($category->id))->toBeNull()
         ->and($training->refresh()->training_category_id)->toBeNull();
+});
+
+test('the folder delete confirmation renders as valid javascript for a name with quotes and apostrophes', function () {
+    actingAsRole('Administrador');
+    $name = 'Pasta d\'Água "Especial"';
+    TrainingCategory::factory()->create(['name' => $name]);
+
+    $message = Js::from('Confirma a exclusão da pasta "'.$name.'"? As capacitações dela ficarão sem pasta.');
+
+    Livewire::test(TrainingIndex::class)
+        ->call('setTab', 'pastas')
+        ->assertDontSeeHtml('@js(')
+        ->assertSeeHtml('confirmAction('.$message.',');
 });
 
 test('a Defensor cannot create, edit or delete training categories', function () {

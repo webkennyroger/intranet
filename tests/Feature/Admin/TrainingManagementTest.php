@@ -2,8 +2,11 @@
 
 use App\Livewire\Admin\Trainings\TrainingForm;
 use App\Livewire\Admin\Trainings\TrainingIndex;
+use App\Models\ActivityLog;
 use App\Models\Training;
 use App\Models\TrainingCategory;
+use App\Models\User;
+use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
 test('an Administrador can view the trainings management page', function () {
@@ -203,4 +206,227 @@ test('searching filters the trainings table by title', function () {
         ->set('search', 'LGPD')
         ->assertSee('Capacitação em LGPD')
         ->assertDontSee('Outro Assunto');
+});
+
+test('rejects a training link whose scheme is not http or https', function (string $url) {
+    actingAsRole('Administrador');
+
+    Livewire::test(TrainingForm::class)
+        ->set('title', 'Link Perigoso')
+        ->set('links.0.url', $url)
+        ->call('save')
+        ->assertHasErrors(['links.0.url']);
+
+    expect(Training::where('title', 'Link Perigoso')->exists())->toBeFalse();
+})->with([
+    'javascript' => 'javascript:alert(1)',
+    'ftp' => 'ftp://arquivos.exemplo.com/curso.pdf',
+    'file' => 'file://servidor/curso.pdf',
+]);
+
+test('accepts training links over http and https in any letter case', function (string $url) {
+    actingAsRole('Administrador');
+
+    Livewire::test(TrainingForm::class)
+        ->set('title', 'Link Válido')
+        ->set('links.0.url', $url)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Training::where('title', 'Link Válido')->sole()->links)->toBe([['label' => null, 'url' => $url]]);
+})->with([
+    'http' => 'http://intranet.exemplo.gov.br/curso',
+    'https in capitals' => 'HTTPS://CURSOS.EXEMPLO.COM/curso',
+]);
+
+test('shows the invalid link error in portuguese under the link field', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(TrainingForm::class)
+        ->set('title', 'Link Perigoso')
+        ->set('links.0.url', 'ftp://arquivos.exemplo.com/curso.pdf')
+        ->call('save')
+        ->assertSee('O campo URL do link tem um formato inválido.');
+});
+
+test('shows the workload and start date errors with portuguese field names', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(TrainingForm::class)
+        ->set('title', 'Campos Inválidos')
+        ->set('links.0.url', 'https://cursos.exemplo.com/ok')
+        ->set('workloadHours', '0')
+        ->set('startsAt', 'amanhã')
+        ->call('save')
+        ->assertSee('O campo carga horária deve ser pelo menos 1.')
+        ->assertSee('O campo data de início deve ser uma data válida.');
+});
+
+test('editing a training logs only the fields that really changed, as plain serializable values', function () {
+    actingAsRole('Administrador');
+    $training = Training::factory()->create([
+        'title' => 'Original',
+        'description' => 'Descrição fixa',
+        'links' => [['label' => null, 'url' => 'https://cursos.exemplo.com/a']],
+        'workload_hours' => 10,
+        'starts_at' => '2027-03-15',
+    ]);
+
+    Livewire::test(TrainingForm::class, ['training' => $training])
+        ->set('title', 'Novo título')
+        ->set('links.0.label', 'Módulo 1')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $log = ActivityLog::where('action', 'updated')->where('subject_id', $training->id)->sole();
+
+    expect($log->changes)->toBe([
+        'title' => ['old' => 'Original', 'new' => 'Novo título'],
+        'links' => [
+            'old' => [['label' => null, 'url' => 'https://cursos.exemplo.com/a']],
+            'new' => [['label' => 'Módulo 1', 'url' => 'https://cursos.exemplo.com/a']],
+        ],
+    ]);
+});
+
+test('editing the start date of a training logs both dates as Y-m-d strings', function () {
+    actingAsRole('Administrador');
+    $training = Training::factory()->create(['starts_at' => '2027-03-15']);
+
+    Livewire::test(TrainingForm::class, ['training' => $training])
+        ->set('startsAt', '2027-04-01')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $log = ActivityLog::where('action', 'updated')->where('subject_id', $training->id)->sole();
+
+    expect($log->changes)->toBe(['starts_at' => ['old' => '2027-03-15', 'new' => '2027-04-01']]);
+});
+
+test('saving a training without changes does not write an update to the activity log', function () {
+    actingAsRole('Administrador');
+    $training = Training::factory()->create(['starts_at' => '2027-03-15']);
+
+    Livewire::test(TrainingForm::class, ['training' => $training])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(ActivityLog::where('action', 'updated')->where('subject_id', $training->id)->exists())->toBeFalse();
+});
+
+test('a Defensor cannot create or update a training through the form', function () {
+    actingAsRole('Defensor');
+    $training = Training::factory()->create(['title' => 'Título Original']);
+
+    Livewire::test(TrainingForm::class)
+        ->set('title', 'Tentativa Sem Permissão')
+        ->set('links.0.url', 'https://cursos.exemplo.com/negado')
+        ->call('save')
+        ->assertForbidden();
+
+    Livewire::test(TrainingForm::class, ['training' => $training])
+        ->set('title', 'Título Alterado')
+        ->call('save')
+        ->assertForbidden();
+
+    expect(Training::where('title', 'Tentativa Sem Permissão')->exists())->toBeFalse()
+        ->and($training->refresh()->title)->toBe('Título Original');
+});
+
+test('a user who can only view trainings sees no create, edit, publish, delete or select controls', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('trainings.view');
+    $this->actingAs($viewer);
+    Training::factory()->create(['title' => 'Capacitação Visível']);
+
+    Livewire::test(TrainingIndex::class)
+        ->assertSee('Capacitação Visível')
+        ->assertDontSeeHtml('wire:click="closeForm"')
+        ->assertDontSeeHtml('wire:click="edit(')
+        ->assertDontSeeHtml('wire:click="togglePublish(')
+        ->assertDontSeeHtml('$wire.delete(')
+        ->assertDontSeeHtml('wire:model.live="selected"');
+});
+
+test('an Administrador sees every create, edit, publish, delete and select control', function () {
+    actingAsRole('Administrador');
+    Training::factory()->create();
+
+    Livewire::test(TrainingIndex::class)
+        ->assertSeeHtml('wire:click="closeForm"')
+        ->assertSeeHtml('wire:click="edit(')
+        ->assertSeeHtml('wire:click="togglePublish(')
+        ->assertSeeHtml('$wire.delete(')
+        ->assertSeeHtml('wire:model.live="selected"');
+});
+
+test('a user who can only view trainings cannot manage the folders', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('trainings.view');
+    $this->actingAs($viewer);
+    $category = TrainingCategory::factory()->create(['name' => 'Pasta Visível']);
+
+    Livewire::test(TrainingIndex::class)
+        ->call('setTab', 'pastas')
+        ->assertSee($category->name)
+        ->assertDontSeeHtml('wire:click="editCategory(')
+        ->assertDontSeeHtml('$wire.deleteCategory(')
+        ->assertDontSeeHtml('wire:submit="saveCategory"');
+});
+
+test('an Administrador sees the folder edit, delete and form controls', function () {
+    actingAsRole('Administrador');
+    TrainingCategory::factory()->create();
+
+    Livewire::test(TrainingIndex::class)
+        ->call('setTab', 'pastas')
+        ->assertSeeHtml('wire:click="editCategory(')
+        ->assertSeeHtml('$wire.deleteCategory(')
+        ->assertSeeHtml('wire:submit="saveCategory"');
+});
+
+test('shows the folder icon and color errors under their fields with portuguese names', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(TrainingIndex::class)
+        ->call('setTab', 'pastas')
+        ->set('categoryName', 'Pasta Nova')
+        ->set('categoryIcon', '')
+        ->set('categoryColor', 'azul')
+        ->call('saveCategory')
+        ->assertSee('O campo ícone é obrigatório.')
+        ->assertSee('O campo cor tem um formato inválido.');
+});
+
+test('deleting a selected training also drops it from the selection', function () {
+    actingAsRole('Administrador');
+    $deleted = Training::factory()->create();
+    $kept = Training::factory()->create();
+
+    Livewire::test(TrainingIndex::class)
+        ->set('selected', [$deleted->id, $kept->id])
+        ->call('delete', $deleted->id)
+        ->assertSet('selected', [$kept->id]);
+});
+
+test('goes back to the last page when the only training on it is deleted', function () {
+    actingAsRole('Administrador');
+    $trainings = Training::factory()
+        ->count(11)
+        ->sequence(fn ($sequence) => [
+            'title' => 'Capacitação '.str_pad((string) ($sequence->index + 1), 2, '0', STR_PAD_LEFT),
+            'created_at' => now()->subMinutes(30 - $sequence->index),
+        ])
+        ->create();
+
+    Livewire::test(TrainingIndex::class)
+        ->call('gotoPage', 2)
+        ->assertSet('paginators.page', 2)
+        ->assertSee('Capacitação 01')
+        ->call('delete', $trainings[0]->id)
+        ->assertSet('paginators.page', 1)
+        ->assertSee('Capacitação 11')
+        ->assertSee('Capacitação 02');
 });

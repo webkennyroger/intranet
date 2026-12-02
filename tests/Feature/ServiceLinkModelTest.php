@@ -18,6 +18,20 @@ test('a service link can be created with the expected fields', function () {
         ->and($link->is_active)->toBeTrue();
 });
 
+test('safeUrl returns the url only when it is an http or https address', function (string $url, ?string $expected) {
+    expect(ServiceLink::factory()->make(['url' => $url])->safeUrl())->toBe($expected);
+})->with([
+    'https' => ['https://exemplo.gov.br/painel', 'https://exemplo.gov.br/painel'],
+    'http in capitals' => ['HTTP://EXEMPLO.GOV.BR', 'HTTP://EXEMPLO.GOV.BR'],
+    'javascript' => ['javascript:alert(1)', null],
+    'javascript disguised as a url' => ['javascript://exemplo.com/%0Aalert(1)', null],
+    'data' => ['data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==', null],
+    'ftp' => ['ftp://arquivos.exemplo.com/sistema', null],
+    'the seeder placeholder' => ['#', null],
+    'a relative path' => ['/servicos', null],
+    'a scheme hidden behind a leading space' => [' javascript:alert(1)', null],
+]);
+
 test('services.view is in the permission inventory', function () {
     expect(PermissionManager::inventory())->toContain('services.view');
 });

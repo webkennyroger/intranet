@@ -8,7 +8,8 @@ use Illuminate\Database\Seeder;
 /**
  * Garante que os links de serviços padrão da DPEMT já existam na página
  * "Serviços", sem duplicar caso o seeder seja executado mais de uma vez.
- * As URLs ficam como placeholder ("#") até serem preenchidas no admin.
+ * As URLs ficam como placeholder ("#") até serem preenchidas no admin; até
+ * lá a página pública mostra esses cartões sem link (só http/https vira link).
  */
 class ServiceLinkSeeder extends Seeder
 {
