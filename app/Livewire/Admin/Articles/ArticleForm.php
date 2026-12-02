@@ -5,22 +5,44 @@ namespace App\Livewire\Admin\Articles;
 use App\Models\Article;
 use App\Models\Category;
 use App\Services\ActivityLogger;
+use App\Services\HtmlSanitizer;
+use App\Services\StoredFiles;
+use App\Services\UploadRules;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
  * Página admin de criação/edição de artigos do Mural (notícias/avisos
- * publicados aos usuários): conteúdo, categorias (um artigo pode ter
- * várias), capa (cor/ícone ou imagem real), autor, campos personalizados
- * e status de publicação. "Salvar" grava e volta pra listagem; "Aplicar"
- * grava sem sair da página, só pra conferir o resultado.
+ * publicados aos usuários): conteúdo (o HTML do editor é limpo ao gravar),
+ * categorias (um artigo pode ter várias), capa (cor/ícone ou imagem real),
+ * campos personalizados e status de publicação; quem cria o artigo vira o
+ * autor e a edição mantém o autor original. "Salvar" grava e volta pra
+ * listagem; "Aplicar" grava sem sair da página, só pra conferir o resultado.
+ * Ao gravar, os arquivos que o artigo deixou de usar (imagem em destaque,
+ * anexos e imagens do corpo) saem do disco se nenhum outro registro os usa.
  */
 class ArticleForm extends Component
 {
     use WithFileUploads;
+
+    /**
+     * Formatos de imagem aceitos (destaque, corpo e campo "imagem"). O SVG
+     * fica de fora de propósito: pode carregar script.
+     */
+    private const IMAGE_MIMES = 'jpg,jpeg,png,gif,webp';
+
+    /**
+     * Anexos aceitos no campo personalizado "arquivo": documentos, planilhas,
+     * apresentações, texto, zip e imagens (conferidos por UploadRules::types,
+     * que também aceita os .doc/.xls/.ppt antigos).
+     *
+     * @var list<string>
+     */
+    private const ATTACHMENT_EXTENSIONS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'zip', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
 
     public ?Article $article = null;
 
@@ -38,7 +60,7 @@ class ArticleForm extends Component
 
     public string $newCategoryId = '';
 
-    #[Validate('required|string|max:20')]
+    #[Validate('required|regex:/^#[0-9a-fA-F]{6}$/')]
     public string $coverColor = '#064e3b';
 
     #[Validate('required|regex:/^[a-z0-9-]+$/')]
@@ -46,7 +68,7 @@ class ArticleForm extends Component
 
     public string $coverLabel = '';
 
-    #[Validate('nullable|image|max:4096')]
+    #[Validate('nullable|image|mimes:'.self::IMAGE_MIMES.'|max:4096')]
     public $featuredImage = null;
 
     public ?string $existingFeaturedImage = null;
@@ -60,7 +82,7 @@ class ArticleForm extends Component
     /** @var array<int, array{type: string, label: string, value: string, file: mixed, existingPath: ?string}> */
     public array $customFields = [];
 
-    #[Validate('nullable|image|max:4096')]
+    #[Validate('nullable|image|mimes:'.self::IMAGE_MIMES.'|max:4096')]
     public $bodyImage = null;
 
     public function mount(?Article $article = null): void
@@ -130,6 +152,16 @@ class ArticleForm extends Component
     }
 
     /**
+     * Quem grava precisa de "articles.create" (artigo novo) ou
+     * "articles.update" (artigo existente). Vale para o salvar e também para
+     * o envio da imagem do corpo, que grava no disco antes de qualquer "Salvar".
+     */
+    private function abortUnlessCanSave(): void
+    {
+        abort_unless(auth()->user()->can($this->article ? 'articles.update' : 'articles.create'), 403);
+    }
+
+    /**
      * Chamado automaticamente pelo Livewire quando o input de imagem do
      * corpo do artigo recebe um arquivo. Guarda no disco (em vez de mandar
      * a imagem em base64 pro editor, que inflava o payload do Livewire
@@ -138,7 +170,9 @@ class ArticleForm extends Component
      */
     public function updatedBodyImage(): void
     {
-        $this->validate(['bodyImage' => 'nullable|image|max:4096']);
+        $this->abortUnlessCanSave();
+
+        $this->validate(['bodyImage' => 'required|image|mimes:'.self::IMAGE_MIMES.'|max:4096']);
 
         $path = $this->bodyImage->store('articles/body', 'public');
         $this->dispatch('tiptap-image-inserted', url: Storage::url($path));
@@ -192,33 +226,107 @@ class ArticleForm extends Component
     }
 
     /**
+     * Nomes em português dos campos nas mensagens de validação.
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return [
+            'categoryIds.*' => 'categoria',
+            'coverColor' => 'cor da capa',
+            'coverIcon' => 'ícone da capa',
+            'featuredImage' => 'imagem em destaque',
+            'bodyImage' => 'imagem',
+            'authorId' => 'autor',
+            'scheduledDate' => 'data',
+            'scheduledTime' => 'hora',
+            'customFields.*.type' => 'tipo',
+            'customFields.*.label' => 'rótulo',
+            'customFields.*.value' => 'endereço do link',
+            'customFields.*.file' => 'arquivo',
+        ];
+    }
+
+    /**
+     * Regras dos campos personalizados que dependem do tipo escolhido: o link
+     * só aceita endereço http(s) (nada de javascript: nem data:), a imagem só
+     * os formatos de imagem e o anexo uma lista curta de tipos de arquivo.
+     *
+     * @return array<string, string|list<mixed>>
+     */
+    private function customFieldRules(): array
+    {
+        $rules = [];
+
+        foreach ($this->customFields as $index => $field) {
+            $type = $field['type'] ?? null;
+
+            if ($type === 'link') {
+                $rules["customFields.{$index}.value"] = 'required|url:http,https|max:2048';
+            }
+
+            $rules["customFields.{$index}.file"] = $type === 'imagem'
+                ? 'nullable|image|mimes:'.self::IMAGE_MIMES.'|max:10240'
+                : ['nullable', 'file', ...UploadRules::types(self::ATTACHMENT_EXTENSIONS), 'max:10240'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Caminhos dos arquivos guardados nos campos personalizados do tipo
+     * "arquivo" ou "imagem", como estão no JSON salvo no banco.
+     *
+     * @param  array<int, array<string, mixed>>|null  $customFields
+     * @return list<string>
+     */
+    private function attachmentPaths(?array $customFields): array
+    {
+        return collect($customFields ?? [])
+            ->whereIn('type', ['arquivo', 'imagem'])
+            ->pluck('value')
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Monta os dados validados, salva o artigo (criando ou atualizando) e
      * sincroniza os campos personalizados. Usado por save() e apply().
+     *
+     * Os arquivos que o artigo deixou de usar só saem do disco depois de
+     * gravar, e sempre a partir do que estava salvo no banco — nunca de
+     * `existingFeaturedImage`/`existingPath`, que o navegador pode alterar.
      */
     protected function persistArticle(): Article
     {
-        abort_unless(auth()->user()->can($this->article ? 'articles.update' : 'articles.create'), 403);
+        $this->abortUnlessCanSave();
 
         $this->validate([
             'title' => 'required|string|max:255',
             'excerpt' => 'required|string|max:500',
             'body' => 'required|string',
-            'categoryIds.*' => 'exists:categories,id',
-            'coverColor' => 'required|string|max:20',
+            'categoryIds.*' => Rule::exists('categories', 'id')->where('type', 'article'),
+            'coverColor' => 'required|regex:/^#[0-9a-fA-F]{6}$/',
             'coverIcon' => 'required|regex:/^[a-z0-9-]+$/',
-            'featuredImage' => 'nullable|image|max:4096',
+            'featuredImage' => 'nullable|image|mimes:'.self::IMAGE_MIMES.'|max:4096',
             'authorId' => 'required|exists:users,id',
             'scheduledDate' => 'required|date',
             'scheduledTime' => 'required|date_format:H:i',
             'customFields.*.type' => 'required|in:texto,link,arquivo,imagem',
             'customFields.*.label' => 'required|string|max:255',
-            'customFields.*.file' => 'nullable|file|max:10240',
+            ...$this->customFieldRules(),
         ]);
+
+        $previousFeaturedImage = $this->article?->featured_image;
+        $previousBody = $this->article?->body;
+        $previousAttachments = $this->attachmentPaths($this->article?->custom_fields);
 
         $data = [
             'title' => $this->title,
             'excerpt' => $this->excerpt,
-            'body' => $this->body,
+            'body' => HtmlSanitizer::clean($this->body),
             'cover_color' => $this->coverColor,
             'cover_icon' => $this->coverIcon,
             'cover_label' => $this->coverLabel !== '' ? $this->coverLabel : null,
@@ -257,12 +365,20 @@ class ArticleForm extends Component
 
         $article->categories()->sync($this->categoryIds);
 
+        StoredFiles::replace($previousFeaturedImage, $article->featured_image);
+        StoredFiles::replaceInHtml($previousBody, $article->body);
+        foreach (array_diff($previousAttachments, $this->attachmentPaths($article->custom_fields)) as $path) {
+            StoredFiles::deleteIfUnreferenced($path);
+        }
+
         return $article;
     }
 
     /**
      * Para "arquivo"/"imagem", envia o upload (se houver um novo) e guarda
-     * só o caminho no JSON — o objeto de upload em si não é persistível.
+     * só o caminho no JSON — o objeto de upload em si não é persistível. O
+     * anexo "arquivo" grava por UploadRules::store, que mantém a extensão dos
+     * .doc/.xls/.ppt antigos (o ->store() do Laravel os gravaria sem extensão).
      */
     private function resolveCustomFields(): array
     {
@@ -270,9 +386,13 @@ class ArticleForm extends Component
             $value = $field['value'] ?? '';
 
             if (in_array($field['type'], ['arquivo', 'imagem'], true)) {
-                $value = $field['file']
-                    ? $field['file']->store('articles/custom', 'public')
-                    : ($field['existingPath'] ?? '');
+                $value = $field['existingPath'] ?? '';
+
+                if ($field['file']) {
+                    $value = $field['type'] === 'arquivo'
+                        ? UploadRules::store($field['file'], 'articles/custom')
+                        : $field['file']->store('articles/custom', 'public');
+                }
             }
 
             return [

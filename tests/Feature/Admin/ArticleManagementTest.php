@@ -4,8 +4,11 @@ use App\Livewire\Admin\Articles\ArticleForm;
 use App\Livewire\Admin\Articles\ArticleIndex;
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\DocumentCategory;
 use App\Models\User;
+use Database\Seeders\AclSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -289,6 +292,7 @@ test('uploading a featured image stores it and attaches it to the article', func
 });
 
 test('removing the featured image clears it on save', function () {
+    Storage::fake('public');
     actingAsRole('Administrador');
     $article = Article::factory()->create(['featured_image' => 'articles/old.jpg']);
 
@@ -642,4 +646,186 @@ test('clearing filters on the management list resets search, category and year',
         ->assertSet('search', '')
         ->assertSet('categoryId', '')
         ->assertSet('year', '');
+});
+
+test('the admin pages show "Usuário removido" for an article whose author was deleted', function () {
+    actingAsRole('Administrador');
+    $author = User::factory()->create(['name' => 'Maria Autora']);
+    $article = Article::factory()->create(['author_id' => $author->id, 'title' => 'Artigo de autor excluído']);
+    $author->delete();
+
+    $this->get(route('admin.articles.index'))
+        ->assertOk()
+        ->assertSee('Artigo de autor excluído')
+        ->assertSee('Usuário removido')
+        ->assertDontSee('Maria Autora');
+    $this->get(route('admin.articles.edit', $article))->assertOk();
+});
+
+test('saving an article whose author was deleted keeps the original author', function () {
+    actingAsRole('Administrador');
+    $author = User::factory()->create();
+    $article = Article::factory()->create(['author_id' => $author->id]);
+    $author->delete();
+
+    Livewire::test(ArticleForm::class, ['article' => $article])
+        ->set('title', 'Título depois da saída do autor')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($article->refresh()->title)->toBe('Título depois da saída do autor')
+        ->and($article->author_id)->toBe($author->id);
+});
+
+test('the management list counts the likes of every article without one query per card', function () {
+    actingAsRole('Administrador');
+    $fans = User::factory()->count(2)->create();
+    Article::factory()->count(4)->create(['is_published' => true, 'published_at' => now()])
+        ->each(fn (Article $article) => $article->likedByUsers()->attach($fans));
+
+    DB::enableQueryLog();
+    $component = Livewire::test(ArticleIndex::class);
+    $likeCountQueries = collect(DB::getQueryLog())
+        ->filter(fn (array $query) => str_starts_with($query['query'], 'select count(*) as aggregate from "users"'));
+
+    expect($likeCountQueries)->toHaveCount(0)
+        ->and($component->get('articles')->pluck('liked_by_users_count')->all())->toBe([2, 2, 2, 2]);
+});
+
+test('deleting the only article on the last page goes back to the previous page instead of an empty list', function () {
+    actingAsRole('Administrador');
+    $articles = Article::factory()->count(7)
+        ->sequence(fn ($sequence) => [
+            'title' => 'Artigo '.($sequence->index + 1),
+            'is_published' => true,
+            'published_at' => now()->subMinutes($sequence->index),
+        ])
+        ->create();
+
+    $component = Livewire::test(ArticleIndex::class)
+        ->call('gotoPage', 2)
+        ->assertSet('paginators.page', 2)
+        ->assertSee('Artigo 7');
+
+    $component->call('delete', $articles->last()->id)
+        ->assertSet('paginators.page', 1)
+        ->assertSee('Artigo 1')
+        ->assertDontSee('Nenhum artigo encontrado.');
+});
+
+test('the list hides the create, edit, publish and delete controls from a user who can only view articles', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('articles.view');
+    Article::factory()->create(['title' => 'Artigo para leitura', 'is_published' => true, 'published_at' => now()]);
+
+    $this->actingAs($viewer);
+
+    Livewire::test(ArticleIndex::class)
+        ->assertSee('Artigo para leitura')
+        ->assertDontSee('Nova notícia')
+        ->assertDontSee('role="tooltip"', false);
+});
+
+test('each control of the list follows its own permission', function (string $permission, array $visible, array $hidden) {
+    $this->seed(AclSeeder::class);
+    $user = User::factory()->create();
+    $user->givePermissionTo(['articles.view', $permission]);
+    Article::factory()->create(['is_published' => true, 'published_at' => now()]);
+
+    $this->actingAs($user);
+
+    Livewire::test(ArticleIndex::class)->assertSee($visible)->assertDontSee($hidden);
+})->with([
+    'create' => ['articles.create', ['Nova notícia'], ['Editar', 'Despublicar', 'Excluir']],
+    'update' => ['articles.update', ['Editar', 'Despublicar'], ['Nova notícia', 'Excluir']],
+    'delete' => ['articles.delete', ['Excluir'], ['Nova notícia', 'Editar', 'Despublicar']],
+]);
+
+test('the delete confirmations warn that the comments and likes are deleted too', function () {
+    actingAsRole('Administrador');
+    $article = Article::factory()->create(['is_published' => true, 'published_at' => now()]);
+
+    Livewire::test(ArticleIndex::class)
+        ->assertSee("confirmAction('Confirma a exclusão deste artigo? Os comentários e as curtidas dele também serão excluídos.', () => \$wire.delete({$article->id}))", false)
+        ->set('selected', [$article->id])
+        ->assertSee('Confirma a exclusão de 1 artigo(s) selecionado(s)? Os comentários e as curtidas deles também serão excluídos.', false);
+});
+
+test('the list shows the create, edit, publish and delete controls to an Administrador', function () {
+    actingAsRole('Administrador');
+    Article::factory()->create(['is_published' => true, 'published_at' => now()]);
+
+    Livewire::test(ArticleIndex::class)
+        ->assertSee('Nova notícia')
+        ->assertSeeInOrder(['Editar', 'Despublicar', 'Excluir']);
+});
+
+test('the form hides the save buttons from a user who cannot save in that context', function (bool $editing) {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('articles.view');
+    $this->actingAs($viewer);
+
+    Livewire::test(ArticleForm::class, $editing ? ['article' => Article::factory()->create()] : [])
+        ->assertDontSee('wire:click="save"', false)
+        ->assertDontSee('wire:click="apply"', false);
+})->with([
+    'new article' => [false],
+    'existing article' => [true],
+]);
+
+test('the form shows the save buttons to an Administrador', function () {
+    actingAsRole('Administrador');
+
+    Livewire::test(ArticleForm::class)
+        ->assertSee('wire:click="save"', false)
+        ->assertSee('wire:click="apply"', false);
+});
+
+test('an article cannot be saved with a category that belongs to another module', function () {
+    actingAsRole('Administrador');
+    $documentFolder = DocumentCategory::factory()->create();
+
+    Livewire::test(ArticleForm::class)
+        ->set('title', 'Categoria de outro módulo')
+        ->set('excerpt', 'Resumo')
+        ->set('body', '<p>Conteúdo</p>')
+        ->set('categoryIds', [$documentFolder->id])
+        ->set('coverColor', '#064e3b')
+        ->set('coverIcon', 'newspaper')
+        ->call('save')
+        ->assertHasErrors(['categoryIds.0']);
+
+    expect(Article::where('title', 'Categoria de outro módulo')->exists())->toBeFalse();
+});
+
+test('the cover color, cover icon and schedule time errors are each shown once, on their own field', function (string $property, string $value, string $message) {
+    actingAsRole('Administrador');
+
+    $html = Livewire::test(ArticleForm::class)
+        ->set('title', 'Erros da capa')
+        ->set('excerpt', 'Resumo')
+        ->set('body', '<p>Conteúdo</p>')
+        ->set($property, $value)
+        ->call('save')
+        ->assertHasErrors([$property])
+        ->html();
+
+    expect(substr_count($html, $message))->toBe(1);
+})->with([
+    'cover color' => ['coverColor', 'red;font-size:999px', 'O campo cor da capa tem um formato inválido.'],
+    'cover icon' => ['coverIcon', 'Ícone Inválido', 'O campo ícone da capa tem um formato inválido.'],
+    'schedule time' => ['scheduledTime', '', 'O campo hora é obrigatório.'],
+]);
+
+test('the schedule date error is shown once, by the date field itself', function () {
+    actingAsRole('Administrador');
+
+    $html = Livewire::test(ArticleForm::class)
+        ->set('scheduledDate', '')
+        ->call('save')
+        ->html();
+
+    expect(substr_count($html, 'O campo data é obrigatório.'))->toBe(1);
 });

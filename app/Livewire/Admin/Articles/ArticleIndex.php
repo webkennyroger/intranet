@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Admin\Articles;
 
-use App\Livewire\Concerns\ComputesWeeklyTrend;
+use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Article;
 use App\Models\Category;
 use App\Services\ActivityLogger;
+use App\Services\StoredFiles;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -21,7 +24,7 @@ use Livewire\WithPagination;
  */
 class ArticleIndex extends Component
 {
-    use ComputesWeeklyTrend, WithPagination;
+    use ClampsPagination, WithPagination;
 
     public string $search = '';
 
@@ -72,9 +75,7 @@ class ArticleIndex extends Component
     {
         abort_unless(auth()->user()->can('articles.delete'), 403);
 
-        $article = Article::findOrFail($articleId);
-        $article->delete();
-        ActivityLogger::deleted($article);
+        $this->destroyArticle(Article::findOrFail($articleId));
         $this->dispatch('toast', title: 'Artigo', message: 'Artigo excluído com sucesso.', variant: 'danger');
     }
 
@@ -133,17 +134,49 @@ class ArticleIndex extends Component
         $articles = Article::whereIn('id', $this->selected)->get();
 
         foreach ($articles as $article) {
-            $article->delete();
-            ActivityLogger::deleted($article);
+            $this->destroyArticle($article);
         }
 
         $this->selected = [];
         $this->dispatch('toast', title: 'Artigos', message: $articles->count().' artigo(s) excluído(s) com sucesso.', variant: 'danger');
     }
 
-    private function filteredQuery()
+    /**
+     * Exclui o artigo e o que dependia dele. Os comentários (com as respostas)
+     * e os vínculos com categorias saem pelo cascade do banco; as curtidas
+     * (tabela polimórfica, sem chave estrangeira) saem aqui. Os arquivos
+     * (imagem em destaque, anexos e imagens do corpo) só saem do disco depois
+     * de o artigo sumir e se nenhum outro registro os usar.
+     */
+    private function destroyArticle(Article $article): void
     {
-        $query = Article::with(['categories', 'author']);
+        $featuredImage = $article->featured_image;
+        $body = $article->body;
+        $attachments = collect($article->custom_fields ?? [])
+            ->whereIn('type', ['arquivo', 'imagem'])
+            ->pluck('value')
+            ->all();
+
+        DB::transaction(function () use ($article): void {
+            $article->likedByUsers()->detach();
+            $article->delete();
+        });
+
+        ActivityLogger::deleted($article);
+
+        StoredFiles::deleteIfUnreferenced($featuredImage);
+        foreach ($attachments as $attachment) {
+            StoredFiles::deleteIfUnreferenced($attachment);
+        }
+        StoredFiles::replaceInHtml($body, null);
+    }
+
+    /**
+     * @return Builder<Article>
+     */
+    private function filteredQuery(): Builder
+    {
+        $query = Article::with(['categories', 'author'])->withCount('likedByUsers');
 
         if ($this->search !== '') {
             $query->where(function ($q) {
@@ -169,9 +202,9 @@ class ArticleIndex extends Component
      * view vindas de fora deles, só a propriedades/métodos do componente.
      */
     #[Computed]
-    public function articles()
+    public function articles(): LengthAwarePaginator
     {
-        return $this->filteredQuery()->latest('published_at')->paginate(6);
+        return $this->paginateClamped($this->filteredQuery()->latest('published_at'), 6);
     }
 
     #[Computed]
@@ -192,13 +225,9 @@ class ArticleIndex extends Component
 
         return view('livewire.admin.articles.article-index', [
             'totalArticles' => Article::count(),
-            'totalArticlesTrend' => $this->weeklyTrend(Article::query(), 'created_at'),
             'publishedArticles' => Article::published()->count(),
-            'publishedArticlesTrend' => $this->weeklyTrend(Article::query()->published(), 'published_at'),
             'draftArticles' => Article::where('is_published', false)->count(),
-            'draftArticlesTrend' => $this->weeklyTrend(Article::query()->where('is_published', false), 'created_at'),
             'totalLikes' => DB::table('likes')->where('likeable_type', 'article')->count(),
-            'totalLikesTrend' => $this->weeklyTrend(DB::table('likes')->where('likeable_type', 'article'), 'created_at'),
             'categories' => Category::withCount('articles')->orderBy('name')->get(),
             'archiveYears' => $archiveYears,
             'popularPosts' => Article::published()->withCount('likedByUsers')->orderByDesc('liked_by_users_count')->take(3)->get(),

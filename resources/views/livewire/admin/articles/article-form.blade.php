@@ -1,10 +1,10 @@
 {{--
     Página admin de criação/edição de artigo (não é mais modal), em duas
-    colunas: conteúdo (título, descrição, resumo, campos personalizados) à
-    esquerda e metadados (publicação/agendamento, categorias — um artigo
-    pode ter várias —, comentários, autor, imagem em destaque) à direita.
-    "Salvar" grava e volta pra listagem; "Aplicar" grava sem saber da
-    página, só pra conferir se o resultado ficou correto.
+    colunas: o conteúdo (título, resumo e descrição, no editor de texto
+    rico) à esquerda e, à direita, o agendamento, as categorias (um artigo
+    pode ter várias), a imagem em destaque (com cor/ícone de reserva) e os
+    campos personalizados. "Salvar" grava e volta pra listagem; "Aplicar"
+    grava sem sair da página, só pra conferir se o resultado ficou correto.
 --}}
 <div class="space-y-4">
     <!-- Cabeçalho da Página -->
@@ -25,8 +25,10 @@
             @endif
 
             <x-ui.button :href="route('admin.articles.index')" variant="danger">Cancelar</x-ui.button>
-            <x-ui.button type="button" wire:click="apply" variant="info">Aplicar</x-ui.button>
-            <x-ui.button type="button" wire:click="save">Salvar</x-ui.button>
+            @can($article ? 'articles.update' : 'articles.create')
+                <x-ui.button type="button" wire:click="apply" variant="info">Aplicar</x-ui.button>
+                <x-ui.button type="button" wire:click="save">Salvar</x-ui.button>
+            @endcan
         </x-slot:actions>
     </x-admin.page-header>
 
@@ -50,6 +52,7 @@
                         <label class="block text-sm font-medium mb-1.5" style="color: var(--text-secondary);">Descrição</label>
                         <x-editor.tiptap name="body" :value="$body" placeholder="Escreva o conteúdo do artigo..." height="300px" />
                         @error('body') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
+                        @error('bodyImage') <p class="text-xs text-red-500 mt-1">{{ $message }}</p> @enderror
                     </div>
                 </x-ui.card>
 
@@ -68,7 +71,6 @@
                             <x-ui.input type="date" wire:model="scheduledDate" label="Data" />
                             <x-ui.time-picker wire:model="scheduledTime" label="Hora" />
                         </div>
-                        @error('scheduledDate') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                         @error('scheduledTime') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                     </div>
 
@@ -118,7 +120,8 @@
                 <x-ui.card>
                     <x-slot:header><span class="font-semibold" style="color: var(--text-primary);">Imagem em destaque</span></x-slot:header>
                     <div class="space-y-3">
-                        @if ($featuredImage)
+                        {{-- Arquivo recusado pela validação (ex.: .php) não tem pré-visualização: temporaryUrl() lançaria exceção. --}}
+                        @if ($featuredImage && ! $errors->has('featuredImage'))
                             <img src="{{ $featuredImage->temporaryUrl() }}" class="w-full h-32 object-cover rounded-xl" alt="Pré-visualização" />
                         @elseif ($existingFeaturedImage)
                             <img src="{{ \Illuminate\Support\Facades\Storage::url($existingFeaturedImage) }}" class="w-full h-32 object-cover rounded-xl" alt="Imagem atual" />
@@ -128,7 +131,7 @@
                             </div>
                         @endif
 
-                        <x-ui.file-upload wire:model="featuredImage" accept="image/*" hint="PNG, JPG ou GIF (máx. 4 MB)" />
+                        <x-ui.file-upload wire:model="featuredImage" accept="image/jpeg,image/png,image/gif,image/webp" hint="JPG, PNG, GIF ou WebP (máx. 4 MB)" />
                         @error('featuredImage') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
 
                         @if ($existingFeaturedImage || $featuredImage)
@@ -137,8 +140,8 @@
 
                         <div class="pt-2 space-y-3" style="border-top: 1px solid var(--border-color);">
                             <p class="text-xs" style="color: var(--text-muted);">Usada quando não há imagem: cor e ícone de reserva.</p>
-                            <x-ui.color-picker wire:model="coverColor" label="Cor da capa" />
-                            <x-ui.autocomplete wire:model="coverIcon" :options="\App\Services\IconCatalog::suggestions()" label="Ícone da capa (Font Awesome)" hint="Ex: leaf, newspaper, bullhorn" />
+                            <x-ui.color-picker wire:model="coverColor" label="Cor da capa" :error="$errors->first('coverColor')" />
+                            <x-ui.autocomplete wire:model="coverIcon" :options="\App\Services\IconCatalog::suggestions()" label="Ícone da capa (Font Awesome)" hint="Ex: leaf, newspaper, bullhorn" :error="$errors->first('coverIcon')" />
                             <x-ui.input wire:model="coverLabel" label="Rótulo da capa (opcional)" />
                         </div>
                     </div>
@@ -187,8 +190,8 @@
                                     @endif
                                     <x-ui.file-upload
                                         wire:model="customFields.{{ $index }}.file"
-                                        :accept="$field['type'] === 'imagem' ? 'image/*' : '*'"
-                                        :hint="$field['type'] === 'imagem' ? 'PNG, JPG ou GIF (máx. 10 MB)' : 'Qualquer tipo de arquivo (máx. 10 MB)'"
+                                        :accept="$field['type'] === 'imagem' ? 'image/jpeg,image/png,image/gif,image/webp' : '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.jpg,.jpeg,.png,.gif,.webp'"
+                                        :hint="$field['type'] === 'imagem' ? 'JPG, PNG, GIF ou WebP (máx. 10 MB)' : 'PDF, Word, Excel, PowerPoint, TXT, ZIP ou imagem (máx. 10 MB)'"
                                     />
                                     @error("customFields.{$index}.file") <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                                 @endif

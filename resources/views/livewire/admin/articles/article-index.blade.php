@@ -13,11 +13,13 @@
         subtitle="Gerencie as notícias e artigos publicados no mural interno."
         :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Notícias']]"
     >
-        <x-slot:actions>
-            <x-ui.button :href="route('admin.articles.create')">
-                <i class="fa-solid fa-plus mr-1"></i> Nova notícia
-            </x-ui.button>
-        </x-slot:actions>
+        @can('articles.create')
+            <x-slot:actions>
+                <x-ui.button :href="route('admin.articles.create')">
+                    <i class="fa-solid fa-plus mr-1"></i> Nova notícia
+                </x-ui.button>
+            </x-slot:actions>
+        @endcan
     </x-admin.page-header>
 
     <!-- Estatísticas: um cartão só, ocupando a largura toda, dividido por
@@ -209,7 +211,7 @@
                         </x-ui.button>
                     @endcan
                     @can('articles.delete')
-                        <x-ui.button type="button" @click="confirmAction('Confirma a exclusão de {{ count($this->selected) }} artigo(s) selecionado(s)?', () => $wire.bulkDelete())" variant="danger" size="sm">
+                        <x-ui.button type="button" @click="confirmAction('Confirma a exclusão de {{ count($this->selected) }} artigo(s) selecionado(s)? Os comentários e as curtidas deles também serão excluídos.', () => $wire.bulkDelete())" variant="danger" size="sm">
                             <i class="fa-solid fa-trash mr-1"></i> Excluir
                         </x-ui.button>
                     @endcan
@@ -271,21 +273,21 @@
                                 <span>|</span>
                                 <span><i class="fa-regular fa-eye mr-1"></i>{{ $article->views_count }}</span>
                                 <span>|</span>
-                                <span><i class="fa-regular fa-heart mr-1"></i>{{ $article->likedByUsers()->count() }}</span>
+                                <span><i class="fa-regular fa-heart mr-1"></i>{{ $article->liked_by_users_count }}</span>
                                 <span>|</span>
-                                <span><i class="fa-regular fa-user mr-1"></i>{{ $article->author?->name ?? '—' }}</span>
+                                <span><i class="fa-regular fa-user mr-1"></i>{{ $article->author->name }}</span>
                             </div>
 
                             <p class="text-sm line-clamp-2" style="color: var(--text-secondary);">{{ $article->excerpt }}</p>
                         </div>
 
                         <div class="flex sm:flex-col items-center justify-center gap-2 shrink-0 self-center">
-                            <x-ui.tooltip text="Editar">
-                                <a href="{{ route('admin.articles.edit', $article) }}" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
-                                    <i class="fa-solid fa-pen"></i>
-                                </a>
-                            </x-ui.tooltip>
                             @can('articles.update')
+                                <x-ui.tooltip text="Editar">
+                                    <a href="{{ route('admin.articles.edit', $article) }}" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(37, 99, 235, 0.1); color: #2563EB;">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </a>
+                                </x-ui.tooltip>
                                 <x-ui.tooltip :text="$article->is_published ? 'Despublicar' : 'Publicar'">
                                     <button wire:click="togglePublish({{ $article->id }})" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(217, 119, 6, 0.1); color: #D97706;">
                                         <i class="fa-solid fa-{{ $article->is_published ? 'toggle-off' : 'toggle-on' }}"></i>
@@ -294,7 +296,7 @@
                             @endcan
                             @can('articles.delete')
                                 <x-ui.tooltip text="Excluir">
-                                    <button @click="confirmAction('Confirma a exclusão deste artigo?', () => $wire.delete({{ $article->id }}))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(220, 38, 38, 0.1); color: #DC2626;">
+                                    <button @click="confirmAction('Confirma a exclusão deste artigo? Os comentários e as curtidas dele também serão excluídos.', () => $wire.delete({{ $article->id }}))" class="w-9 h-9 inline-flex items-center justify-center rounded transition hover:brightness-95" style="background-color: rgba(220, 38, 38, 0.1); color: #DC2626;">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </x-ui.tooltip>

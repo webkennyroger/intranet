@@ -14,6 +14,15 @@ class Category extends Model
 {
     use HasFactory;
 
+    /**
+     * Slugs das categorias que as páginas do site procuram pelo identificador
+     * (Início, Mural, Notícias e SOS DPEMT filtram os artigos por eles): essas
+     * categorias não podem ser excluídas nem ter o slug alterado.
+     *
+     * @var list<string>
+     */
+    public const SYSTEM_SLUGS = ['mural', 'noticia', 'sos-dpemt'];
+
     protected $fillable = ['name', 'slug', 'description', 'color'];
 
     /**
@@ -37,6 +46,15 @@ class Category extends Model
     public function articles(): BelongsToMany
     {
         return $this->belongsToMany(Article::class);
+    }
+
+    /**
+     * Categoria de sistema (ver SYSTEM_SLUGS): as páginas do site dependem do
+     * slug dela, então excluí-la ou trocar o slug esvaziaria uma página inteira.
+     */
+    public function isSystem(): bool
+    {
+        return in_array($this->slug, self::SYSTEM_SLUGS, true);
     }
 
     /**

@@ -13,7 +13,9 @@ use Livewire\Component;
  * Tela admin "Categorias" do Mural: grade de cards (uma pasta colorida por
  * categoria, com a contagem real de artigos) e um painel lateral fixo que
  * cria uma nova categoria ou edita a selecionada — sem modal nem página
- * separada, o painel já fica sempre visível ao lado da grade.
+ * separada, o painel já fica sempre visível ao lado da grade. As categorias
+ * de sistema (Category::SYSTEM_SLUGS) podem ser editadas, mas não excluídas
+ * nem ter o slug alterado, porque as páginas do site dependem dele.
  */
 class CategoryIndex extends Component
 {
@@ -32,6 +34,16 @@ class CategoryIndex extends Component
     public string $color = '#7C3AED';
 
     public bool $slugManuallyEdited = false;
+
+    /**
+     * Nome em português do campo na mensagem de validação.
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        return ['color' => 'cor'];
+    }
 
     public function updatedName(): void
     {
@@ -66,6 +78,12 @@ class CategoryIndex extends Component
     {
         abort_unless(auth()->user()->can($this->editing ? 'categories.update' : 'categories.create'), 403);
 
+        if ($this->editing?->isSystem() && $this->slug !== $this->editing->slug) {
+            $this->addError('slug', 'O identificador de uma categoria do sistema não pode ser alterado.');
+
+            return;
+        }
+
         $this->validate([
             'name' => 'required|string|max:255',
             'slug' => [
@@ -74,6 +92,9 @@ class CategoryIndex extends Component
             ],
             'description' => 'nullable|string|max:255',
             'color' => 'required|regex:/^#[0-9a-fA-F]{6}$/',
+        ], [
+            'slug.required' => 'Informe um nome com ao menos uma letra ou número.',
+            'slug.unique' => 'Já existe uma categoria com este nome.',
         ]);
 
         $data = [
@@ -103,7 +124,16 @@ class CategoryIndex extends Component
     {
         abort_unless(auth()->user()->can('categories.delete'), 403);
 
+        $this->resetErrorBag('delete');
+
         $category = Category::findOrFail($categoryId);
+
+        if ($category->isSystem()) {
+            $this->addError('delete', 'Categorias do sistema (Mural, Notícia e SOS DPEMT) não podem ser excluídas: as páginas do site dependem delas.');
+
+            return;
+        }
+
         $category->delete();
         ActivityLogger::deleted($category);
         $this->dispatch('toast', title: 'Categoria', message: 'Categoria excluída com sucesso.', variant: 'danger');

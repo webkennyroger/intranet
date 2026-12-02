@@ -3,6 +3,8 @@
 use App\Livewire\Admin\Categories\CategoryIndex;
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\User;
+use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
 test('an Administrador can view the categories management page', function () {
@@ -152,4 +154,80 @@ test('the category index page does not render the slug field or value', function
     $response = $this->get(route('admin.categories.index'));
 
     $response->assertDontSee('identificador-unico-de-teste');
+});
+
+test('an invalid color shows its error once, on the color field', function () {
+    actingAsRole('Administrador');
+
+    $html = Livewire::test(CategoryIndex::class)
+        ->set('name', 'Comunicados')
+        ->set('color', 'not-a-color')
+        ->call('save')
+        ->assertHasErrors(['color'])
+        ->html();
+
+    expect(substr_count($html, 'O campo cor tem um formato inválido.'))->toBe(1);
+});
+
+test('a user who can only view categories sees the list without the form, edit or delete controls', function () {
+    $this->seed(AclSeeder::class);
+    $viewer = User::factory()->create();
+    $viewer->givePermissionTo('categories.view');
+    $category = Category::factory()->create(['name' => 'Categoria só para leitura']);
+
+    $this->actingAs($viewer);
+
+    Livewire::test(CategoryIndex::class)
+        ->assertSee('Categoria só para leitura')
+        ->assertDontSee('Nova categoria')
+        ->assertDontSee('Criar categoria')
+        ->assertDontSee("wire:click=\"edit({$category->id})\"", false)
+        ->assertDontSee("\$wire.delete({$category->id})", false);
+});
+
+test('a user who can only update categories gets the form when editing one and loses it after saving', function () {
+    $this->seed(AclSeeder::class);
+    $editor = User::factory()->create();
+    $editor->givePermissionTo(['categories.view', 'categories.update']);
+    $category = Category::factory()->create(['name' => 'Antiga']);
+
+    $this->actingAs($editor);
+
+    Livewire::test(CategoryIndex::class)
+        ->assertDontSee('Nova categoria')
+        ->call('edit', $category->id)
+        ->assertSee('Editar categoria')
+        ->set('name', 'Atualizada')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDontSee('Editar categoria');
+
+    expect($category->refresh()->name)->toBe('Atualizada');
+});
+
+test('a user who can create categories sees the form but not the edit control', function () {
+    $this->seed(AclSeeder::class);
+    $creator = User::factory()->create();
+    $creator->givePermissionTo(['categories.view', 'categories.create']);
+    $category = Category::factory()->create();
+
+    $this->actingAs($creator);
+
+    Livewire::test(CategoryIndex::class)
+        ->assertSee('Nova categoria')
+        ->assertDontSee("wire:click=\"edit({$category->id})\"", false);
+});
+
+test('the delete confirmation is a valid script string for a category name with quotes and apostrophes', function () {
+    actingAsRole('Administrador');
+    $category = Category::factory()->create(['name' => 'Dona\'s "Aspas"']);
+    $backslash = chr(92);
+
+    $response = $this->get(route('admin.categories.index'));
+
+    $response->assertOk()
+        ->assertDontSee('@js(', false)
+        ->assertSee("\$wire.delete({$category->id})", false)
+        ->assertDontSee('Dona\'s "Aspas"', false)
+        ->assertSee("Dona{$backslash}u0027s {$backslash}u0022Aspas{$backslash}u0022", false);
 });
