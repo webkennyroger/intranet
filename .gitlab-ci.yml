@@ -1,0 +1,152 @@
+# Pipeline da Intranet DPEMT (GitLab): lint -> test -> build.
+#
+# - PHP 8.5 (php:8.5-cli) com gd e zip, as extensões que o composer.lock exige além das que já vêm
+#   na imagem. O Node 22 (igual ao .nvmrc e ao Dockerfile) só entra onde o front-end é compilado.
+# - Os testes Feature não dependem do front-end compilado (withoutVite() em tests/Pest.php): rodam
+#   sem Node. Os de navegador (tests/Browser) são um job manual que pode falhar: precisam do
+#   Chromium do Playwright.
+# - O docker-build exige um runner com Docker-in-Docker (modo "privileged"). Se os runners da
+#   instituição exigirem tags, acrescente "default: tags: [...]".
+
+stages:
+  - lint
+  - test
+  - build
+
+# Evita pipeline duplicado (de branch e de merge request) quando há MR aberta.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+variables:
+  COMPOSER_ALLOW_SUPERUSER: "1"
+  # Cache de download do npm dentro do projeto (o GitLab só guarda caches dentro dele). O "npm ci"
+  # apaga a node_modules antes de instalar, então guardá-la não adiantaria.
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+
+# Base dos jobs PHP: imagem, cache do vendor/ (por composer.lock) e ferramentas. Cada job define
+# em PHP_EXTENSIONS as extensões que precisa compilar.
+.php:
+  image: php:8.5-cli
+  variables:
+    PHP_EXTENSIONS: "gd zip"
+  cache:
+    key:
+      prefix: composer
+      files:
+        - composer.lock
+    paths:
+      - vendor/
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git unzip curl ca-certificates
+    - curl -sSLf -o /usr/local/bin/install-php-extensions https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions
+    - chmod +x /usr/local/bin/install-php-extensions
+    - install-php-extensions $PHP_EXTENSIONS @composer
+
+lint:pint:
+  extends: .php
+  stage: lint
+  variables:
+    # O Pint não precisa de extensões: poupa compilar gd e zip, e o composer ignora a verificação
+    # de plataforma e os scripts (package:discover).
+    PHP_EXTENSIONS: ""
+  script:
+    - composer install --no-interaction --no-progress --prefer-dist --no-scripts --ignore-platform-reqs
+    - vendor/bin/pint --test
+
+test:feature:
+  extends: .php
+  stage: test
+  script:
+    - composer install --no-interaction --no-progress --prefer-dist
+    - cp .env.example .env
+    - php artisan key:generate
+    - php artisan storage:link
+    - php artisan test --compact tests/Feature
+
+# Manual e pode falhar: precisa do Node, do front-end compilado e do Chromium do Playwright
+# (o pest-plugin-browser também exige ext-sockets).
+test:browser:
+  extends: .php
+  stage: test
+  when: manual
+  allow_failure: true
+  variables:
+    PHP_EXTENSIONS: "gd zip sockets"
+  cache:
+    - key:
+        prefix: composer
+        files:
+          - composer.lock
+      paths:
+        - vendor/
+    - key:
+        prefix: npm
+        files:
+          - package-lock.json
+      paths:
+        - .npm/
+  script:
+    - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+    - apt-get install -y -qq --no-install-recommends nodejs
+    - composer install --no-interaction --no-progress --prefer-dist
+    - cp .env.example .env
+    - php artisan key:generate
+    - php artisan storage:link
+    - npm ci --prefer-offline
+    - npm run build
+    - npx playwright install --with-deps chromium
+    - php artisan test --compact tests/Browser
+
+# Valida que o front-end compila (Vite + Tailwind) no mesmo Node/Alpine do estágio "assets" do
+# Dockerfile.
+build:assets:
+  stage: build
+  image: node:22-alpine
+  cache:
+    key:
+      prefix: npm
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
+    - npm ci --prefer-offline
+    - npm run build
+  artifacts:
+    paths:
+      - public/build/
+    expire_in: 1 week
+
+# Constrói a imagem de produção e sobe um container descartável para conferir que ela inicia
+# (entrypoint, providers, nginx e php-fpm) e que o /up responde. Só em branches protegidas e tags.
+build:docker:
+  stage: build
+  image: docker:cli
+  services:
+    - docker:dind
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: "/certs/client"
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - docker build --pull -t "intranet-dpemt:$CI_COMMIT_SHORT_SHA" .
+    - docker run -d --name intranet-ci -e APP_ENV=production -e APP_DEBUG=false -e LOG_CHANNEL=stderr -e DB_DATABASE=/data/database.sqlite -e APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" "intranet-dpemt:$CI_COMMIT_SHORT_SHA"
+    - |
+      for i in $(seq 1 30); do
+        if docker exec intranet-ci wget -qO- http://127.0.0.1/up > /dev/null 2>&1; then
+          echo "Container respondeu em /up"
+          exit 0
+        fi
+        sleep 2
+      done
+      docker logs intranet-ci
+      exit 1

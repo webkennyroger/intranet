@@ -5,7 +5,14 @@ services:
     restart: unless-stopped
     env_file: .env.docker
     ports:
-      - "8080:80"
+      # Só no loopback do servidor: a ponta pública é o proxy reverso da instituição, que repassa
+      # para 127.0.0.1:8080. Publicar em todas as interfaces ("8080:80") deixaria qualquer cliente
+      # falar direto com o container e forjar X-Forwarded-For, burlando o limite de tentativas
+      # de login (a chave do limitador inclui o IP).
+      # No .env.docker, TRUSTED_PROXIES deve listar só os IPs/CIDRs do proxy, nunca "*". Com o proxy
+      # no mesmo servidor, o container o enxerga pelo gateway da rede do Docker (veja com
+      # "docker network inspect"), p.ex. 172.18.0.1 ou a faixa 172.16.0.0/12.
+      - "127.0.0.1:8080:80"
     volumes:
       - db:/data
       - storage:/var/www/html/storage

@@ -1,0 +1,6 @@
+# Manifesto do Herd ("herd init"): PHP 8.5 e HTTPS em https://intranet.test.
+name: intranet
+php: '8.5'
+secured: true
+aliases: []
+services: []

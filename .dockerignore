@@ -1,19 +1,43 @@
+# Controle de versão, editores e ferramentas de IA
 .git
 .claude
 .codex
 .agents
 .superpowers
 .vscode
+
+# Dependências (reinstaladas dentro da imagem) e saídas de build (o estágio "assets" gera public/build)
 node_modules
 vendor
+public/build
+public/hot
+public/storage
+
+# Só desenvolvimento, CI e documentação: não rodam em produção, e editá-los não deve
+# invalidar o cache das camadas de build (composer dump-autoload e npm run build)
 tests
-storage/backups
-storage/logs
-storage/framework
-database/database.sqlite
+docs
+*.md
+boost.json
+opencode.json
+.mcp.json
+.gitlab-ci.yml
+dev.mjs
+herd.yml
+.valetrc
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Estado local: nunca entra na imagem.
+# Os manifestos de bootstrap/cache gerados em desenvolvimento listam providers de pacotes
+# require-dev (Boost, Pao, Collision, Pest...), que não existem após "composer install --no-dev":
+# o boot quebra com "Class ... not found". O .gitignore da pasta continua, então ela existe.
+bootstrap/cache/*.php
+# Uploads, logs, caches e views compiladas vivem nos volumes; o Dockerfile cria a estrutura.
+storage
+# O banco de dev (com os arquivos -wal e -shm do modo WAL): o de produção vive no volume /data.
+database/*.sqlite*
 .env
 .env.*
 !.env.docker.example
-public/build
-public/storage
-public/hot
