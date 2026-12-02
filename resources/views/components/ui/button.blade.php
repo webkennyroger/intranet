@@ -2,7 +2,8 @@
     Botão padrão usado em todo o admin (vira link <a> se "href" for
     informado). Suporta variantes de cor, tamanhos, ícone à esquerda/
     direita e um estado "loading" que mostra um spinner e desabilita o
-    botão automaticamente durante wire:loading.
+    botão automaticamente durante wire:loading. Todo botão type="submit" já
+    nasce desabilitado enquanto o Livewire processa (evita envio duplo).
 --}}
 @props([
     'variant' => 'primary',
@@ -49,12 +50,17 @@
 
     $classes = $base . ' ' . ($variants[$variant] ?? $variants['primary']) . ' ' . ($sizes[$size] ?? $sizes['md']);
     $style = $variantStyles[$variant] ?? '';
+
+    // Botão de enviar formulário fica desabilitado enquanto o Livewire processa:
+    // sem isso um clique duplo dispara a ação duas vezes e cria registro em dobro.
+    $disableWhileLoading = ($loading || (! $href && $attributes->get('type') === 'submit'))
+        && ! $attributes->has('wire:loading.attr');
 @endphp
 
 <{{ $tag }}
     @if($href) href="{{ $href }}" @endif
     @if($disabled) disabled @endif
-    @if($loading) wire:loading.attr="disabled" @endif
+    @if($disableWhileLoading) wire:loading.attr="disabled" @endif
     {{ $attributes->merge(['class' => $classes]) }}
     @if($style) style="{{ $style }}" @endif
 >

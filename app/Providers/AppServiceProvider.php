@@ -2,11 +2,18 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\AdminMiddleware;
+use App\Http\Middleware\PermissionMiddleware;
 use App\Models\Article;
 use App\Models\PhotoAlbum;
 use App\Models\Video;
+use App\Services\SqliteUnicodeLike;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+use Pdo\Sqlite;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,5 +35,24 @@ class AppServiceProvider extends ServiceProvider
             'photo_album' => PhotoAlbum::class,
             'video' => Video::class,
         ]);
+
+        // O Livewire só reaplica nas atualizações (/livewire/update) o middleware da rota que
+        // conhece como "persistente". Sem isto, quem perde a permissão (ou o acesso ao painel)
+        // com a tela aberta continuaria disparando ações que não conferem a permissão sozinhas.
+        Livewire::addPersistentMiddleware([AdminMiddleware::class, PermissionMiddleware::class]);
+
+        // As buscas do sistema são `like '%termo%'`; o LIKE nativo do SQLite só ignora
+        // maiúsculas ASCII (buscar "estagio" não acha "ESTÁGIO"). Ver SqliteUnicodeLike.
+        Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event): void {
+            if ($event->connection->getDriverName() !== 'sqlite') {
+                return;
+            }
+
+            $pdo = $event->connection->getPdo();
+
+            if ($pdo instanceof Sqlite) {
+                SqliteUnicodeLike::register($pdo);
+            }
+        });
     }
 }
