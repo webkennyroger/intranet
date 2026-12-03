@@ -1,21 +1,53 @@
 services:
   app:
     build: .
-    image: intranet-dpemt:latest
+    # Tag por versão: "APP_VERSION=1.4.0 docker compose up -d --build" grava intranet-dpemt:1.4.0 e
+    # permite voltar à anterior se uma atualização der errado (com "latest" só, a imagem boa some
+    # no build seguinte). Sem APP_VERSION, usa "latest".
+    image: intranet-dpemt:${APP_VERSION:-latest}
     restart: unless-stopped
     env_file: .env.docker
+    # Processo de init (tini) como PID 1: encerra zumbis e repassa SIGTERM ao supervisord.
+    init: true
+    # Dá tempo ao php-fpm de terminar requisições em andamento (uploads, exportações) antes do SIGKILL.
+    stop_grace_period: 30s
+    # Teto de memória do container, dimensionado com o php-fpm (8 workers, pm.max_children em
+    # docker/php-fpm.conf) e o memory_limit de 256M (docker/php.ini). Passando disso o kernel mata
+    # o processo (OOM) em vez de derrubar o servidor inteiro. Ajuste os três juntos.
+    mem_limit: 1536m
+    security_opt:
+      # Processos do container nunca ganham privilégios novos (setuid etc.).
+      - no-new-privileges:true
+    # Rotação dos logs do container (php-fpm, nginx e scheduler vão todos para o stdout/stderr).
+    # Sem isto o log do Docker cresce sem limite e acaba enchendo o disco do servidor.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     ports:
       # Só no loopback do servidor: a ponta pública é o proxy reverso da instituição, que repassa
       # para 127.0.0.1:8080. Publicar em todas as interfaces ("8080:80") deixaria qualquer cliente
       # falar direto com o container e forjar X-Forwarded-For, burlando o limite de tentativas
       # de login (a chave do limitador inclui o IP).
       # No .env.docker, TRUSTED_PROXIES deve listar só os IPs/CIDRs do proxy, nunca "*". Com o proxy
-      # no mesmo servidor, o container o enxerga pelo gateway da rede do Docker (veja com
-      # "docker network inspect"), p.ex. 172.18.0.1 ou a faixa 172.16.0.0/12.
+      # no mesmo servidor, o container o enxerga pelo gateway da rede abaixo (172.30.80.1, fixo por
+      # causa da sub-rede declarada em "networks"): é o valor de TRUSTED_PROXIES em .env.docker.example.
       - "127.0.0.1:8080:80"
     volumes:
       - db:/data
       - storage:/var/www/html/storage
+
+# Sub-rede fixa: o IP do gateway deixa de depender do que o Docker sorteia a cada instalação, e o
+# TRUSTED_PROXIES do .env.docker pode ser escrito de antemão. Se 172.30.80.0/24 colidir com uma
+# rede da instituição (VPN, setores), troque aqui e em TRUSTED_PROXIES, e recrie com
+# "docker compose down && docker compose up -d".
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+          gateway: 172.30.80.1
 
 volumes:
   db:

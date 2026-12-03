@@ -60,7 +60,7 @@ config/
 database/
   schema/sqlite-schema.sql  schema completo (dump); database/migrations traz só o que veio depois dele
   seeders/  factories/
-docker/                   nginx, supervisord, php.ini, php-fpm.conf e entrypoint.sh
+docker/                   nginx, supervisord, php.ini, php-fpm.conf, entrypoint.sh e backup.sh
 resources/
   js/app.js  css/app.css  editor TipTap e Tailwind
   views/
@@ -106,7 +106,7 @@ SQLite em `database/database.sqlite`. O schema vive em `database/schema/sqlite-s
 
 ## Como rodar localmente
 
-Requisitos: PHP 8.5+ com a extensão SQLite e as exigidas pelas dependências (`gd`, `zip`, `mbstring`, `xml` e afins; o `Dockerfile` instala `gd`, `zip` e `opcache`), Composer e Node 22 (`.nvmrc`). No Windows, confirme que o `php` do PATH é o 8.5: o `composer dev` usa o PHP que executa o Composer, e um 8.4 antigo na frente do PATH faz o `vendor/composer/platform_check.php` abortar. No Herd, o site usa o PHP 8.5 (`herd.yml` e `.valetrc`).
+Requisitos: PHP 8.5+ com a extensão SQLite e as exigidas pelas dependências (`gd`, `zip`, `mbstring`, `xml` e afins; o `Dockerfile` instala `gd` e `zip`; o OPcache já vem embutido no PHP 8.5), Composer e Node 22 (`.nvmrc`). No Windows, confirme que o `php` do PATH é o 8.5: o `composer dev` usa o PHP que executa o Composer, e um 8.4 antigo na frente do PATH faz o `vendor/composer/platform_check.php` abortar. No Herd, o site usa o PHP 8.5 (`herd.yml` e `.valetrc`).
 
 1. Instale tudo (dependências PHP e JS, `.env`, chave, banco, link dos uploads e build do front-end):
 
@@ -175,7 +175,9 @@ Para um arquivo ou teste isolado: `php artisan test --compact tests/Feature/Auth
 
 ## Deploy com Docker
 
-A imagem (`Dockerfile`, multi-stage) compila o front-end com Node 22 e roda PHP 8.5-FPM + Nginx sob Supervisor, na porta 80 do container (publicada só no loopback, `127.0.0.1:8080`, pelo `docker-compose.yml`; o proxy reverso da instituição faz a ponta pública). O `docker/entrypoint.sh` recusa subir com `APP_KEY` vazio, cria a estrutura de `storage`, o arquivo SQLite, o `storage:link`, roda `migrate --force` e gera os caches de config, rotas, views e eventos a cada start.
+> **Não testado em Docker real.** O ambiente de desenvolvimento não tem Docker: o `Dockerfile`, o `docker-compose.yml`, o `docker/backup.sh` e o `.gitlab-ci.yml` foram escritos e revisados, mas nunca construídos nem executados. O primeiro `docker compose build` e o primeiro `up` são a verificação de verdade; trate o que está marcado abaixo como **(não testado)** como hipótese até conferir.
+
+A imagem (`Dockerfile`, multi-stage) compila o front-end com Node 22 e roda PHP 8.5-FPM + Nginx + o agendador do Laravel sob Supervisor, na porta 80 do container (publicada só no loopback, `127.0.0.1:8080`, pelo `docker-compose.yml`; o proxy reverso da instituição faz a ponta pública e o TLS). O `docker/entrypoint.sh` recusa subir com `APP_KEY` vazio ou em formato inválido (`base64:` + 32 bytes), avisa se `TRUSTED_PROXIES` estiver vazio em produção, cria a estrutura de `storage`, o arquivo SQLite, o `storage:link`, roda `migrate --force` e gera os caches de config, rotas, views e eventos a cada start. O `chown` de `storage` e do banco só roda quando algum arquivo está com outro dono.
 
 1. Copie o arquivo de ambiente e preencha (nunca commite o `.env.docker`):
 
@@ -183,22 +185,90 @@ A imagem (`Dockerfile`, multi-stage) compila o front-end com Node 22 e roda PHP 
    cp .env.docker.example .env.docker
    ```
 
-   Defina `APP_URL` e `TRUSTED_PROXIES` (os IPs/CIDRs do proxy, separados por vírgula e sem espaços; nunca `*`); gere a chave com `docker compose run --rm app php artisan key:generate --show` e cole em `APP_KEY`. Preencha também as chaves `KEYCLOAK_*` do login institucional, com `KEYCLOAK_REDIRECT_URI` e `KEYCLOAK_LOGOUT_REDIRECT` apontando para o seu domínio (ver [Login institucional](#login-institucional-sso)).
-2. Suba o serviço:
+   Defina `APP_URL` (o endereço real do site, com `https`); `TRUSTED_PROXIES` (os IPs/CIDRs do proxy, separados por vírgula e sem espaços; nunca `*`; o exemplo traz `172.30.80.1`, o gateway da rede fixa do compose, para o proxy no mesmo servidor); gere a chave com `docker compose run --rm app php artisan key:generate --show` e cole em `APP_KEY`. Preencha também as chaves `KEYCLOAK_*` do login institucional, com `KEYCLOAK_REDIRECT_URI` e `KEYCLOAK_LOGOUT_REDIRECT` apontando para o seu domínio (ver [Login institucional](#login-institucional-sso)).
+
+   **Valores com `$`** (comum em segredos, como o `KEYCLOAK_CLIENT_SECRET`) vão entre **aspas simples**: o Compose interpreta `$VAR` no `env_file`, e sem as aspas o valor é cortado em silêncio (`KEYCLOAK_CLIENT_SECRET='ab$cd'`).
+2. Suba o serviço, de preferência com uma versão na tag da imagem (permite voltar atrás se uma atualização falhar):
 
    ```bash
-   docker compose up -d --build
+   APP_VERSION=1.0.0 docker compose up -d --build
    ```
 
+   Sem `APP_VERSION` a imagem é `intranet-dpemt:latest`. A cada atualização use uma versão nova e **mantenha a anterior** (`docker image ls intranet-dpemt`); para voltar, suba de novo com `APP_VERSION=<anterior> docker compose up -d` (se o banco já foi migrado, restaure também o backup, ver abaixo).
 3. Crie papéis, permissões e o admin padrão, **uma única vez**, manualmente (o entrypoint não roda seeders). Defina `ADMIN_DEFAULT_PASSWORD` no `.env.docker` antes; sem ela uma senha aleatória é gerada e mostrada uma vez:
 
    ```bash
-   docker compose exec app php artisan db:seed --class=AclSeeder
+   docker compose exec -u www-data app php artisan db:seed --class=AclSeeder
    ```
 
 4. Troque imediatamente a senha do admin padrão (ou crie outro Super Administrador e remova o padrão).
 
-Volumes nomeados: `db` (`/data`, onde ficam `database.sqlite`, `database.sqlite-wal` e `database.sqlite-shm`) e `storage` (`/var/www/html/storage`, que guarda os uploads em `storage/app/public`). O banco usa WAL: um backup precisa levar os três arquivos do `db` ou usar `sqlite3 database.sqlite ".backup arquivo"`; copiar só o `.sqlite` pode perder dados. Como o entrypoint aplica as migrations a cada start, **faça o backup do volume antes de atualizar a imagem**. O container não executa worker de fila nem scheduler; o código da aplicação não define jobs nem envia e-mails.
+**Mudou o `.env.docker`?** Um `docker compose restart` **não** relê o arquivo: as variáveis (inclusive as `KEYCLOAK_*` e o `TRUSTED_PROXIES`) são fixadas quando o container é criado. Aplique com:
+
+```bash
+docker compose up -d --force-recreate
+```
+
+**Comandos do Artisan no container:** rode sempre como `www-data` (o usuário do php-fpm). Como `root`, o comando pode criar arquivos (log, cache) que o site depois não consegue gravar:
+
+```bash
+docker compose exec -u www-data app php artisan about
+docker compose exec -u www-data app php artisan schedule:list
+```
+
+**O que roda dentro do container** (`docker/supervisord.conf`, tudo reiniciado automaticamente se cair): `php-fpm`, `nginx` e o `scheduler` (`php artisan schedule:work`, que executa as tarefas agendadas em `routes/console.php`, como a limpeza do histórico de atividades; o código não tem fila nem envia e-mails, então não há worker). Parâmetros de capacidade: 8 workers do php-fpm (`docker/php-fpm.conf`), `memory_limit` de 256 MB e `max_execution_time` de 120 s (`docker/php.ini`, igual ao timeout do nginx) e `mem_limit` de 1536 MB no `docker-compose.yml`; ajuste os três juntos. O compose também define `init: true`, `stop_grace_period: 30s` e `no-new-privileges`. **(não testado)**
+
+**Cabeçalhos de segurança do Nginx** (`docker/nginx.conf`): CSP do site (com `'unsafe-inline'`/`'unsafe-eval'` em scripts, que o Alpine e o Livewire exigem), `Permissions-Policy`, `Referrer-Policy`, `nosniff` e `server_tokens off`; em `/storage/` os uploads saem com `Content-Security-Policy: default-src 'none'; sandbox` e HTML/SVG/XML são forçados a baixar (alguns navegadores baixam o PDF em vez de abri-lo no visualizador por causa do `sandbox`); `/build/` (arquivos com hash) tem cache de um ano e o texto vai com gzip. O **HSTS não está ativado**: o TLS é do proxy da instituição, que deve enviar o `Strict-Transport-Security` quando o site estiver estável em HTTPS (há a linha pronta, comentada, no `nginx.conf`). Se algum recurso legítimo for bloqueado pela CSP, o console do navegador (F12) mostra a diretiva violada. **(não testado)**
+
+### Backup e restauração
+
+Volumes nomeados: `db` (`/data`, onde ficam `database.sqlite` e, em uso, os arquivos de WAL `-wal` e `-shm`) e `storage` (`/var/www/html/storage`, que guarda os uploads em `storage/app/public`). O banco usa WAL, então **não copie os arquivos do volume a quente**: a cópia pode ficar inconsistente ou perder dados. Use o `.backup` do SQLite, que gera uma cópia consistente com o site no ar (o CLI `sqlite3` está na imagem):
+
+```bash
+docker compose exec -T app sqlite3 /data/database.sqlite ".backup '/tmp/intranet.sqlite'"
+docker compose cp app:/tmp/intranet.sqlite ./intranet-$(date +%F).sqlite
+```
+
+O `docker/backup.sh` faz isso e mais: `.backup` + `PRAGMA integrity_check`, compressão, tar dos uploads (`storage/app/public`) e retenção por dias. Rode-o **no servidor**, fora do container, a partir de qualquer pasta:
+
+```bash
+sh docker/backup.sh /srv/backups/intranet 14   # destino e dias de retenção (padrão: ./backups e 14)
+```
+
+Para agendar, no `crontab -e` do usuário que usa o Docker (todo dia às 02:30; ajuste os caminhos e leve a pasta de destino para outra máquina ou storage, senão um disco perdido leva banco e backup juntos):
+
+```cron
+30 2 * * * sh /srv/intranet/docker/backup.sh /srv/backups/intranet 14 >> /var/log/intranet-backup.log 2>&1
+```
+
+**Faça um backup antes de cada atualização**: o entrypoint roda `migrate --force` a cada start, e uma migration não se desfaz sozinha. Fluxo: backup, `APP_VERSION=<nova> docker compose up -d --build`, conferir `/up` e o site. **(não testado)**
+
+**Restauração**, passo a passo (arquivos gerados pelo `backup.sh`; ajuste os nomes):
+
+1. Pare o serviço: `docker compose stop app`.
+2. Restaure o banco e/ou os uploads num container descartável, que monta os mesmos volumes (o `--entrypoint sh` evita que o entrypoint rode as migrations sobre o banco antigo):
+
+   ```bash
+   docker compose run --rm --no-deps --entrypoint sh \
+     -v /srv/backups/intranet:/backup:ro app -c '
+       set -e
+       # banco: remove o atual (e os arquivos de WAL) e grava o do backup
+       rm -f /data/database.sqlite /data/database.sqlite-wal /data/database.sqlite-shm
+       gunzip -c /backup/intranet-db-AAAAMMDD-HHMMSS.sqlite.gz > /data/database.sqlite
+       chown www-data:www-data /data/database.sqlite
+       # uploads (só se for restaurar também): o tar já traz a pasta "public"
+       tar -xzf /backup/intranet-uploads-AAAAMMDD-HHMMSS.tar.gz -C /var/www/html/storage/app
+       chown -R www-data:www-data /var/www/html/storage/app
+     '
+   ```
+
+3. Suba de novo: `docker compose up -d` e confira o `/up` e o login. Se a imagem restaurada for mais antiga que o banco, suba com a versão (`APP_VERSION`) que corresponde ao backup. **(não testado)**
+
+### Observabilidade
+
+- **Monitoramento externo:** configure um monitor HTTP (Uptime Kuma, Zabbix, o do proxy da instituição etc.) em `https://<site>/up`, a cada minuto, com alerta para quem cuida do servidor. O `/up` responde 200 se o Laravel inicializa, **mas não testa o banco**: com o SQLite corrompido ou o volume sem permissão ele ainda diz "ok". Complemente com um monitor de uma página que consulte o banco, como `/login` (confira que traz o formulário), e com o `healthcheck` do próprio Docker (`docker ps` mostra `healthy`/`unhealthy`; ele também usa o `/up`, então tem a mesma limitação).
+- **Logs:** tudo vai para o stdout/stderr do container (nginx, php-fpm, scheduler e a aplicação, com `LOG_CHANNEL=stderr`): `docker compose logs -f --tail=200 app`. Não há arquivos de log para limpar dentro da imagem. O Docker guarda esses logs em JSON no host e o `docker-compose.yml` limita a rotação a **5 arquivos de 10 MB** (50 MB no máximo); o que sai disso se perde, então, se precisar de histórico maior, encaminhe-os para o coletor da instituição (driver de log do Docker ou agente no host). O histórico de ações do admin é outra coisa: fica no banco (`activity_logs`) e é exportável pelo painel.
+- **Disco:** vigie o espaço do servidor (volumes `db` e `storage`, e a pasta dos backups); upload cheio e backup cheio são as falhas previsíveis.
 
 ## Segurança e pontos de atenção
 
@@ -207,7 +277,7 @@ Volumes nomeados: `db` (`/data`, onde ficam `database.sqlite`, `database.sqlite-
 - **Dados de demonstração:** `DatabaseSeeder` inclui o `DemoContentSeeder` e o `HomeContentSeeder`, que geram conteúdo fictício via factories. Em produção, rode apenas `AclSeeder` (e, se quiser, os seeders de categorias e links padrão), nunca `db:seed` completo.
 - **`APP_DEBUG`:** deve ser `false` em produção (já é o padrão de `.env.docker.example`, junto de `APP_ENV=production` e `LOG_CHANNEL=stderr`); o `php.ini` da imagem também desliga `display_errors`.
 - **`TRUSTED_PROXIES`:** liste só os IPs/CIDRs do proxy. `*` deixaria qualquer cliente forjar `X-Forwarded-For` e burlar o limite de tentativas de login; vazio não confia em nenhum proxy (atrás de HTTPS o Laravel passaria a gerar links `http://`). `SESSION_SECURE_COOKIE=true` exige HTTPS na frente do container.
-- **Uploads:** vão para o disco `public` (`storage/app/public`, servido em `/storage`). O Nginx da imagem bloqueia a execução de `.php` nesse caminho e envia `X-Content-Type-Options: nosniff`. O Livewire aceita até 64 MB por arquivo; a requisição pode ter até 210 MB e 50 arquivos (`docker/php.ini` e `docker/nginx.conf`). Documentos e anexos só aceitam as extensões de cada módulo, conferidas também pelo conteúdo real; todo arquivo enviado fica acessível por URL direta a qualquer pessoa com o link.
+- **Uploads:** vão para o disco `public` (`storage/app/public`, servido em `/storage`). O Nginx da imagem bloqueia a execução de `.php` nesse caminho, envia `X-Content-Type-Options: nosniff` e `Content-Security-Policy: sandbox`, e força o download de HTML/SVG/XML. O Livewire aceita até 64 MB por arquivo; a requisição pode ter até 210 MB e 50 arquivos (`docker/php.ini` e `docker/nginx.conf`). Documentos e anexos só aceitam as extensões de cada módulo, conferidas também pelo conteúdo real; todo arquivo enviado fica acessível por URL direta a qualquer pessoa com o link.
 - **HTML e links:** o corpo dos artigos passa pelo `HtmlSanitizer` ao ser exibido (sem scripts, manipuladores de evento nem CSS perigoso), e links de eventos, documentos, serviços e capacitações só viram `href` quando são `http` ou `https`.
 - **Papéis e privilégios:** só um Super Administrador atribui esse papel ou mexe em uma conta que o tenha. Quem tem `users.update` ainda pode atribuir qualquer papel personalizado, e `roles.manage` permite editar a matriz do próprio papel; conceda essas permissões com critério.
 - **Dependência externa:** os ícones FontAwesome são carregados do CDN `cdnjs.cloudflare.com`; sem acesso à internet, a interface perde os ícones.

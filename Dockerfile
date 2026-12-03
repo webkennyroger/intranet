@@ -1,7 +1,12 @@
 # syntax=docker/dockerfile:1
 
+# Versões fixadas na tag menor (reprodutível; "composer:2" e "latest" mudam sem aviso). O composer
+# 2.11 é o que gerou o composer.lock (plugin-api-version). Para atualizar, troque a tag e
+# reconstrua com "docker compose build --pull". O PHP fica em 8.5 (a base recebe os patches
+# de segurança dentro da série) e o Node em 22 (igual ao .nvmrc).
+
 # ---- 1) Dependências PHP (sem pacotes de desenvolvimento) ----
-FROM composer:2 AS vendor
+FROM composer:2.11 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --ignore-platform-reqs
@@ -27,10 +32,17 @@ FROM php:8.5-fpm-alpine AS app
 
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 # sqlite: o CLI é usado pelo Laravel para carregar o dump de schema no 1º start.
-# Extensões: gd e zip (PhpSpreadsheet e Dompdf) e opcache. As demais que o composer.lock exige já
-# vêm na imagem base; intl, bcmath e exif não são exigidas por nenhum pacote nem pelo código.
+# O CLI também faz o backup a quente do banco (docker/backup.sh, ".backup").
+# Extensões: gd e zip (PhpSpreadsheet e Dompdf). O opcache NÃO entra na lista: a partir do PHP 8.5
+# ele é compilado dentro do PHP (não é mais uma extensão separada), então instalá-lo seria
+# redundante; o php.ini só o liga. O último comando do RUN derruba o build se ele faltar.
+# As demais extensões que o composer.lock exige já vêm na imagem base; intl, bcmath e exif não são
+# exigidas por nenhum pacote nem pelo código.
+# O "mlocati/php-extension-installer" acima está sem versão (acompanha o mais recente): para
+# fixar, use uma tag publicada em https://github.com/mlocati/docker-php-extension-installer/releases.
 RUN apk add --no-cache nginx supervisor sqlite \
-    && install-php-extensions gd zip opcache
+    && install-php-extensions gd zip \
+    && php -r 'exit(function_exists("opcache_get_status") ? 0 : 1);'
 
 WORKDIR /var/www/html
 COPY --from=vendor /app /var/www/html
