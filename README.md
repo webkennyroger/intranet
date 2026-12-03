@@ -2,9 +2,9 @@
 
 Intranet da Defensoria Pública do Estado de Mato Grosso. A mesma aplicação Laravel serve duas áreas: o **site interno**, para todos os servidores autenticados, e o **painel administrativo (CMS)**, em `/admin`, onde o conteúdo, os usuários e as permissões são geridos.
 
-Todas as rotas exigem login; a única pública é `/login`. A raiz (`/`) redireciona para `/inicio` (autenticado) ou `/login`.
+Todas as rotas exigem login; só ficam abertas a tela `/login` e as do login institucional (`/auth/...`, só para quem ainda não entrou). A raiz (`/`) redireciona para `/inicio` (autenticado) ou `/login`. O acesso normal é o **login institucional (SSO) pelo Keycloak**; e-mail e senha só funcionam para o Super Administrador (ver [Login institucional](#login-institucional-sso)).
 
-> **Atenção:** o `AclSeeder` cria o usuário `admin@defensoria.am.gov.br`. Em ambiente `local` e `testing` a senha é `password`; nos demais ela vem de `ADMIN_DEFAULT_PASSWORD` ou, se a variável estiver vazia, é gerada e mostrada **uma única vez** no console do `db:seed`. Troque a senha ou remova esse usuário antes de qualquer uso fora do ambiente local.
+> **Atenção:** o `AclSeeder` cria o usuário `admin@defensoria.am.gov.br`, que é Super Administrador. Em ambiente `local` e `testing` a senha é `password`; nos demais ela vem de `ADMIN_DEFAULT_PASSWORD` ou, se a variável estiver vazia, é gerada e mostrada **uma única vez** no console do `db:seed`. Troque a senha ou remova esse usuário antes de qualquer uso fora do ambiente local.
 
 ## Funcionalidades
 
@@ -33,6 +33,7 @@ Todas as rotas exigem login; a única pública é `/login`. A raiz (`/`) redirec
 | Interface | Livewire 4 (componentes de classe, islands, `#[Computed]`), Alpine.js (embutido no Livewire) |
 | Front-end | Tailwind CSS 4 + Vite 8, FontAwesome 6.4 (via CDN), editor TipTap 3, Node 22 |
 | Permissões | spatie/laravel-permission 8 |
+| Login institucional | Laravel Socialite 5 + socialiteproviders/keycloak (OpenID Connect) |
 | Exportações | barryvdh/laravel-dompdf (PDF), phpoffice/phpspreadsheet (Excel) |
 | HTML do editor | symfony/html-sanitizer (o corpo dos artigos é limpo antes de ser exibido) |
 | Banco | SQLite (arquivo, modo WAL) |
@@ -43,6 +44,8 @@ Todas as rotas exigem login; a única pública é `/login`. A raiz (`/`) redirec
 ```
 app/
   Enums/                  UserStatus (ativo/bloqueado)
+  Exceptions/             SsoAuthenticationException (falhas do login institucional, com mensagem segura)
+  Http/Controllers/Auth/  KeycloakController (login institucional), LogoutController
   Http/Middleware/        AdminMiddleware (acesso ao /admin), PermissionMiddleware, EnsureUserIsActive
   Livewire/
     Admin/                telas do painel, um diretório por módulo
@@ -50,7 +53,7 @@ app/
     Concerns/             traits compartilhadas (grade de calendário, tendência semanal, paginação segura)
   Models/                 models Eloquent
   Services/               ActivityLogger, ActivityLogExportService, IconCatalog, PermissionManager,
-                          StoredFiles, HtmlSanitizer, UploadRules, SqliteUnicodeLike
+                          StoredFiles, HtmlSanitizer, UploadRules, SqliteUnicodeLike, KeycloakUserResolver
 config/
   sidebar.php             menu do site
   admin_sidebar.php       menu do admin (cada item declara a permissão exigida)
@@ -62,6 +65,7 @@ resources/
   js/app.js  css/app.css  editor TipTap e Tailwind
   views/
     components/{ui,admin,site,layout,editor,icons}   componentes Blade reutilizáveis
+    auth/                 tela "Acesso aguardando liberação" do login institucional
     layouts/              app (site), admin e guest (login)
     livewire/{admin,site} views dos componentes Livewire
     errors/               páginas de erro em português (403, 404, 419, 500, 503)
@@ -71,12 +75,12 @@ tests/{Feature,Browser}   suíte Pest
 dev.mjs  herd.yml  .valetrc  .gitlab-ci.yml   ambiente de desenvolvimento, Herd e pipeline
 ```
 
-Fluxo padrão: `routes/web.php` aponta direto para componentes Livewire (sem controllers) -> o componente consulta models e services -> a view Blade em `resources/views/livewire/**` renderiza, usando os componentes de `components/ui`.
+Fluxo padrão: `routes/web.php` aponta direto para componentes Livewire (sem controllers) -> o componente consulta models e services -> a view Blade em `resources/views/livewire/**` renderiza, usando os componentes de `components/ui`. A exceção são as rotas de autenticação (`/auth/keycloak/*` e `/logout`), que passam por controllers porque redirecionam para fora do sistema.
 
 - **Permissões:** `PermissionManager::modules()` é a fonte única dos módulos; cada um gera `{modulo}.view|create|update|delete`, mais `roles.manage`. O `AclSeeder` cria os papéis Super Administrador (tudo), Administrador (conteúdo e moderação do Fórum) e Defensor (Conselho Superior). Papéis personalizados funcionam: entra no `/admin` quem tiver pelo menos uma permissão de visualização (`PermissionManager::canAccessAdmin`).
 - **Checagem em três camadas:** `AdminMiddleware` e `permission:x.view` nas rotas `/admin`; `abort_unless(auth()->user()->can('x.update'), 403)` em cada ação dos componentes; `@can` nas views para esconder botões e itens de menu.
 - **Auditoria:** as ações do admin chamam `ActivityLogger` (`created`, `updated`, `activated`, `deactivated`, `deleted`), que grava em `activity_logs` com o diff dos campos alterados.
-- **Login e sessão:** `app/Livewire/Site/Auth/Login.php` valida e-mail e senha, limita a 5 tentativas por e-mail+IP (`RateLimiter`), recusa contas bloqueadas, registra `last_login_at` e regenera a sessão. `EnsureUserIsActive` derruba a sessão de quem é bloqueado depois de logar, e bloquear ou excluir um usuário apaga as sessões dele.
+- **Login e sessão:** o acesso normal é o login institucional (`Auth/KeycloakController` + `KeycloakUserResolver`, ver [Login institucional](#login-institucional-sso)). `app/Livewire/Site/Auth/Login.php` atende só o formulário de e-mail e senha, que vale apenas para o Super Administrador: valida, limita a 5 tentativas por e-mail+IP (`RateLimiter`), recusa contas bloqueadas e quem tem outro papel, registra `last_login_at` e regenera a sessão. `EnsureUserIsActive` derruba a sessão de quem é bloqueado depois de logar, e bloquear ou excluir um usuário apaga as sessões dele.
 - **Arquivos enviados:** `UploadRules` valida a extensão e o conteúdo real dos documentos (aceitando os Word/Excel/PowerPoint antigos) e grava com a extensão certa; `StoredFiles` só apaga um arquivo do disco quando nenhuma coluna conhecida o referencia (os caminhos são compartilhados entre módulos). Toda coluna nova que guarde arquivo precisa entrar em `StoredFiles::REFERENCES` (um teste falha se esquecer).
 - **Listas paginadas:** `ClampsPagination::paginateClamped()` evita a página vazia que sobrava ao excluir o último item da última página.
 
@@ -123,9 +127,40 @@ Requisitos: PHP 8.5+ com a extensão SQLite e as exigidas pelas dependências (`
    composer dev
    ```
 
-4. Acesse `/login` com `admin@defensoria.am.gov.br` / `password` (somente em ambiente local).
+4. Acesse `/login`, abra **Acesso do administrador (e-mail e senha)** e entre com `admin@defensoria.am.gov.br` / `password` (somente em ambiente local). Para testar o botão **Entrar com a conta institucional**, preencha as chaves `KEYCLOAK_*` do `.env` (ver [Login institucional](#login-institucional-sso)).
 
 O `npm` roda com `ignore-scripts=true` e `audit=true` (definidos em `.npmrc`). Para enviar mais de 20 arquivos de uma vez (o álbum de fotos aceita até 50), aumente `max_file_uploads` no `php.ini` do Herd: o padrão do PHP é 20 e descarta o excedente.
+
+## Login institucional (SSO)
+
+A tela `/login` abre com o botão **Entrar com a conta institucional**, que leva ao Keycloak da instituição (OpenID Connect, via Laravel Socialite). O formulário de e-mail e senha fica recolhido em **Acesso do administrador** e vale **só para o Super Administrador**, a conta de emergência para quando o Keycloak estiver fora do ar; quem tem outro papel e acerta a senha é mandado de volta ao botão.
+
+**O que acontece no retorno do Keycloak** (`KeycloakUserResolver`):
+
+1. Já existe uma conta com o mesmo identificador (`sub`) do Keycloak, guardado em `users.keycloak_id`: a pessoa entra nela, e o nome (e o e-mail, se nenhuma outra conta o usa) é atualizado com o do Keycloak.
+2. Senão, existe uma conta local com o mesmo e-mail (sem diferenciar maiúsculas): ela é vinculada ao Keycloak e mantém papéis e histórico. Se essa conta já estiver vinculada a **outra** identidade, o login é recusado, para ninguém assumir a conta alheia.
+3. Senão, é uma pessoa nova: a conta é criada **bloqueada e sem papel nenhum**, e a pessoa vê "Acesso aguardando liberação". Um administrador libera em **Usuários** (a pessoa aparece com o selo "Bloqueado"; use "Conceder acesso" e escolha o papel em "Perfil").
+
+Papéis e permissões nunca vêm do token: a autorização vive inteira no Spatie, dentro do sistema. Quem entra sem acesso ao painel cai no site (`/inicio`), não num 403. O logout é federado: encerra a sessão do sistema e a do Keycloak, para o próximo login pedir as credenciais de novo. Isso vale para sessões abertas pelo SSO; o login por senha do Super Administrador encerra só a sessão local.
+
+**Configuração** (o `.env` real nunca é commitado; os nomes estão em `.env.example` e `.env.docker.example`):
+
+| Chave | O que é |
+| --- | --- |
+| `KEYCLOAK_BASE_URL` | endereço do servidor Keycloak, sem `/realms/...` |
+| `KEYCLOAK_REALM` | nome do realm |
+| `KEYCLOAK_CLIENT_ID` e `KEYCLOAK_CLIENT_SECRET` | o *client* cadastrado para a intranet |
+| `KEYCLOAK_REDIRECT_URI` | `{APP_URL}/auth/keycloak/callback` |
+| `KEYCLOAK_LOGOUT_REDIRECT` | para onde o Keycloak volta depois do logout (padrão: `APP_URL`) |
+
+No Keycloak, cadastre a intranet como *client* OpenID Connect com **Client authentication** ligado (acesso confidencial) e só o *Standard flow*; em *Valid redirect URIs* coloque o `KEYCLOAK_REDIRECT_URI` e em *Valid post logout redirect URIs* o `KEYCLOAK_LOGOUT_REDIRECT`. Sem as cinco primeiras chaves o botão avisa que o login institucional ainda não está configurado (nada quebra) e só o Super Administrador consegue entrar.
+
+Pontos de atenção:
+
+- O vínculo por e-mail (passo 2) pressupõe que o realm **não aceita auto-cadastro** e **não deixa a pessoa trocar o próprio e-mail sem verificação**: as contas são criadas e mantidas pela TI. Se isso mudar, o `KeycloakUserResolver` precisa passar a exigir `email_verified`; senão alguém poderia usar o e-mail de outra pessoa e assumir a conta dela no primeiro login.
+- O Socialite guarda o `state` do OAuth na sessão: o cookie precisa acompanhar o retorno do Keycloak (`SameSite=lax`, o padrão do Laravel) e, em produção, `APP_URL` e `KEYCLOAK_REDIRECT_URI` devem usar `https`.
+- No Windows, se o login falhar com `cURL error 60: SSL certificate problem`, o PHP não achou o pacote de certificados: aponte `curl.cainfo` e `openssl.cafile` no `php.ini` para um `cacert.pem` e reinicie o PHP.
+- Quando o retorno do Keycloak falha, a pessoa vê só "Não foi possível concluir o login institucional. Tente novamente."; o detalhe (sem o token) vai para o log em `storage/logs`.
 
 ## Testes
 
@@ -148,7 +183,7 @@ A imagem (`Dockerfile`, multi-stage) compila o front-end com Node 22 e roda PHP 
    cp .env.docker.example .env.docker
    ```
 
-   Defina `APP_URL` e `TRUSTED_PROXIES` (os IPs/CIDRs do proxy, separados por vírgula e sem espaços; nunca `*`); gere a chave com `docker compose run --rm app php artisan key:generate --show` e cole em `APP_KEY`.
+   Defina `APP_URL` e `TRUSTED_PROXIES` (os IPs/CIDRs do proxy, separados por vírgula e sem espaços; nunca `*`); gere a chave com `docker compose run --rm app php artisan key:generate --show` e cole em `APP_KEY`. Preencha também as chaves `KEYCLOAK_*` do login institucional, com `KEYCLOAK_REDIRECT_URI` e `KEYCLOAK_LOGOUT_REDIRECT` apontando para o seu domínio (ver [Login institucional](#login-institucional-sso)).
 2. Suba o serviço:
 
    ```bash
@@ -168,6 +203,7 @@ Volumes nomeados: `db` (`/data`, onde ficam `database.sqlite`, `database.sqlite-
 ## Segurança e pontos de atenção
 
 - **Senha padrão do admin:** só é `password` em `local`/`testing`; fora disso vem de `ADMIN_DEFAULT_PASSWORD` ou é aleatória (ver o aviso no topo). Troque ou remova o usuário antes de produção.
+- **Login institucional:** o `KEYCLOAK_CLIENT_SECRET` fica só no `.env`, nunca no repositório. A senha local vale apenas para o Super Administrador; as contas criadas pelo SSO recebem uma senha aleatória que ninguém conhece. Conceda o papel de Super Administrador com critério: é a única conta que entra sem o Keycloak.
 - **Dados de demonstração:** `DatabaseSeeder` inclui o `DemoContentSeeder` e o `HomeContentSeeder`, que geram conteúdo fictício via factories. Em produção, rode apenas `AclSeeder` (e, se quiser, os seeders de categorias e links padrão), nunca `db:seed` completo.
 - **`APP_DEBUG`:** deve ser `false` em produção (já é o padrão de `.env.docker.example`, junto de `APP_ENV=production` e `LOG_CHANNEL=stderr`); o `php.ini` da imagem também desliga `display_errors`.
 - **`TRUSTED_PROXIES`:** liste só os IPs/CIDRs do proxy. `*` deixaria qualquer cliente forjar `X-Forwarded-For` e burlar o limite de tentativas de login; vazio não confia em nenhum proxy (atrás de HTTPS o Laravel passaria a gerar links `http://`). `SESSION_SECURE_COOKIE=true` exige HTTPS na frente do container.
