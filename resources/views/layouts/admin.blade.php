@@ -22,7 +22,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Administração' }} — Intranet DPEMT</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <x-layout.theme-init />
+    <x-layout.icon-font />
     @php
         $appearance = \App\Models\SiteSetting::current();
         $darkSurface = \App\Models\SiteSetting::darkBgFor($appearance->primary_color);
@@ -73,6 +74,8 @@
     x-data="{ sidebarCollapsed: localStorage.getItem('adminSidebarCollapsed') !== 'false', mobileSidebarOpen: false }"
     x-init="$watch('sidebarCollapsed', (value) => localStorage.setItem('adminSidebarCollapsed', value))"
 >
+    <x-layout.skip-link />
+
     <!-- Overlay Mobile (Sidebar) -->
     <div
         x-show="mobileSidebarOpen"
@@ -89,7 +92,11 @@
         <x-layout.admin-header />
 
         <!-- Conteúdo Principal (Slot) -->
-        <main class="site-dark-bg flex-1 p-3 bg-slate-100">
+        <main id="conteudo" tabindex="-1" class="site-dark-bg flex-1 p-3 bg-slate-100 focus:outline-none">
+            {{-- Toda página precisa de um <h1>: as que não trazem o próprio ganham um oculto com o título da página. --}}
+            @unless (str_contains((string) $slot, '<h1'))
+                <h1 class="sr-only">{{ $title ?? 'Administração' }}</h1>
+            @endunless
             {{ $slot }}
         </main>
 
@@ -105,6 +112,7 @@
     <!-- Notificações (toast) de toda ação de criar/editar/excluir/atualizar -->
     <x-ui.toast />
 
+    <x-layout.page-scripts />
     @livewireScripts
 </body>
 </html>

@@ -5,7 +5,9 @@
     de "activeRoute" (a rota do item da página atual, descoberta pelo
     layouts/app — vale também para as rotas filhas, ex.: mural.show).
     sidebarCollapsed controla o modo recolhido no desktop e mobileSidebarOpen
-    controla o off-canvas no mobile.
+    controla o off-canvas no mobile. No celular, com o menu fechado ele fica
+    "inert" (fora da ordem de Tab e do leitor de tela, já que só está deslocado
+    para fora da tela); Esc fecha o menu aberto.
 --}}
 @props([
     'activeRoute' => null,
@@ -13,6 +15,10 @@
 
 <aside
     x-cloak
+    x-data="{ desktop: window.matchMedia('(min-width: 1024px)').matches }"
+    x-on:resize.window="desktop = window.matchMedia('(min-width: 1024px)').matches"
+    x-on:keydown.escape.window="mobileSidebarOpen = false"
+    :inert="! desktop && ! mobileSidebarOpen"
     :class="{
         'translate-x-0': mobileSidebarOpen,
         '-translate-x-full lg:translate-x-0': !mobileSidebarOpen,

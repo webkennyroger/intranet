@@ -23,7 +23,7 @@
 
 @if($orientation === 'vertical')
     <div
-        {{ $attributes->merge(['class' => 'inline-block w-px self-stretch flex-shrink-0']) }}
+        {{ $attributes->merge(['class' => 'inline-block w-px self-stretch shrink-0']) }}
         style="background-color: {{ $color ?? 'var(--border-color)' }};"
         role="separator"
         aria-orientation="vertical"
@@ -36,7 +36,7 @@
             aria-orientation="horizontal"
         >
             <span class="flex-1 h-px" style="{{ $lineStyle }}"></span>
-            <span class="text-xs uppercase tracking-wide flex-shrink-0" style="color: var(--text-muted);">{{ $text }}</span>
+            <span class="text-xs uppercase tracking-wide shrink-0" style="color: var(--text-muted);">{{ $text }}</span>
             <span class="flex-1 h-px" style="{{ $lineStyle }}"></span>
         </div>
     @else

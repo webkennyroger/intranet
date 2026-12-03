@@ -55,7 +55,7 @@
 
             @if($maxLengthAttr)
                 <span
-                    class="text-xs tabular-nums flex-shrink-0"
+                    class="text-xs tabular-nums shrink-0"
                     :style="length > maxLength ? 'color: #f87171' : 'color: var(--text-muted)'"
                 >
                     <span x-text="length"></span>/{{ $maxLengthAttr }}

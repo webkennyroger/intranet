@@ -46,7 +46,7 @@
     @if($href) href="{{ $href }}" @endif
     {{ $attributes->merge(['class' => 'flex items-center gap-3 overflow-hidden']) }}
 >
-    <div class="{{ $boxClass }} rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-400 p-0.5 shadow-lg shadow-emerald-500/20 flex-shrink-0">
+    <div class="{{ $boxClass }} rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-400 p-0.5 shadow-lg shadow-emerald-500/20 shrink-0">
         <div class="w-full h-full rounded-[10px] flex items-center justify-center overflow-hidden" style="background-color: var(--bg-base);">
             @if($logoSlot)
                 {{ $logoSlot }}

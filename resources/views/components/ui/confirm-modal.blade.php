@@ -14,6 +14,9 @@
     armadilhas de foco do Alpine empilham, também funciona quando a
     confirmação abre por cima de outro modal (ex.: remover foto dentro do
     modal de álbum): o foco não volta ao modal de baixo enquanto ela está aberta.
+    O Esc é tratado na fase de captura da window e interrompe a propagação: sem
+    isso o mesmo Esc também fechava o modal de baixo (que ouve a window), e o
+    formulário atrás perdia o que o usuário tinha digitado.
 --}}
 <div
     x-data="{
@@ -43,7 +46,7 @@
         },
     }"
     x-on:request-confirm.window="show($event.detail)"
-    x-on:keydown.escape.window="open && close()"
+    x-on:keydown.escape.window.capture="if (open) { $event.stopImmediatePropagation(); close(); }"
     x-show="open"
     x-cloak
     class="fixed inset-0 z-[70] overflow-y-auto"

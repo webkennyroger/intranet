@@ -292,7 +292,7 @@ gerido no admin.
                                 <button
                                     type="button"
                                     wire:key="gallery-video-{{ $item['id'] }}"
-                                    @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: [{ url: @js($item['embedUrl']), name: @js($item['title']), type: 'video' }], index: 0 } }))"
+                                    @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: [{ url: @js($item['embedUrl']), href: @js($item['href'] ?? null), name: @js($item['title']), type: 'video' }], index: 0 } }))"
                                     class="ui-card overflow-hidden group hover:shadow-md transition text-left"
                                 >
                                     <div class="h-48 bg-slate-800 relative overflow-hidden flex items-center justify-center">

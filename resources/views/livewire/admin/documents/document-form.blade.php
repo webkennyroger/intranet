@@ -56,7 +56,7 @@
                     </x-ui.tooltip>
                 </div>
             @else
-                <input type="text" wire:model.live.debounce.300ms="existingFileSearch" placeholder="Buscar arquivo..." class="w-full rounded-xl px-4 py-2.5 text-sm mb-2" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
+                <input type="text" wire:model.live.debounce.300ms="existingFileSearch" aria-label="Buscar arquivo" placeholder="Buscar arquivo..." class="w-full rounded-xl px-4 py-2.5 text-sm mb-2" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
                 <div class="max-h-48 overflow-y-auto rounded-xl" style="border: 1px solid var(--border-color);">
                     @forelse ($existingFileOptions as $option)
                         <button type="button" wire:key="existing-file-{{ $loop->index }}" wire:click="pickExistingFile(@js($option['path']), @js($option['name']))" class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition hover:bg-(--bg-hover)" style="border-bottom: 1px solid var(--border-color); color: var(--text-primary);">

@@ -9,7 +9,7 @@
 
     <x-ui.textarea wire:model="description" label="Descrição" rows="3" />
 
-    <x-ui.input wire:model="url" type="url" label="URL do vídeo" hint="Link do YouTube, Vimeo ou outro serviço (só http:// ou https://)." />
+    <x-ui.input wire:model="url" type="url" label="URL do vídeo" hint="Link do YouTube ou do Vimeo, que são reproduzidos no próprio site. Outros endereços (só http:// ou https://) aparecem como link para abrir em outra aba." />
 
     <x-ui.button type="submit" class="w-full justify-center">
         <i class="fa-solid fa-floppy-disk mr-1.5"></i> Salvar

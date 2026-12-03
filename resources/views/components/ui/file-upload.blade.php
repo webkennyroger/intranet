@@ -21,6 +21,8 @@
 
 @php
     $modelName = $attributes->wire('model')->value();
+    // id do input de arquivo: liga o <label for> ao campo (clicar no rótulo abre o seletor)
+    $fieldId = $attributes->get('id') ?: 'campo-'.Str::uuid();
 @endphp
 
 <div
@@ -39,7 +41,7 @@
     "
 >
     @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
+        <label id="{{ $fieldId }}-label" for="{{ $fieldId }}" class="block text-sm font-medium" style="color: var(--text-secondary);">
             {{ $label }}
         </label>
     @endif
@@ -55,6 +57,11 @@
                 $refs.fileInput.dispatchEvent(new Event('change'));
             "
             @click="$refs.fileInput.click()"
+            @keydown.enter.prevent="$refs.fileInput.click()"
+            @keydown.space.prevent="$refs.fileInput.click()"
+            role="button"
+            tabindex="0"
+            @if($label) aria-labelledby="{{ $fieldId }}-label" @endif
         @endif
         :class="dragging ? 'border-emerald-500/50' : ''"
         :style="dragging ? 'background-color: color-mix(in oklab, var(--color-emerald-500) 5%, transparent);' : ''"
@@ -68,7 +75,7 @@
             @change="files = [...$refs.fileInput.files]"
             @if($multiple) multiple @endif
             @if($disabled) disabled @endif
-            {{ $attributes->merge(['class' => 'hidden']) }}
+            {{ $attributes->merge(['id' => $fieldId, 'class' => 'hidden']) }}
         />
 
         @if ($compact)

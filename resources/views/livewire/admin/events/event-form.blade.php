@@ -62,7 +62,7 @@
                     </button>
                 </div>
             @elseif ($useExistingFile)
-                <input type="text" wire:model.live.debounce.300ms="existingFileSearch" placeholder="Buscar arquivo..." class="w-full rounded-xl px-4 py-2.5 text-sm mb-2" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
+                <input type="text" wire:model.live.debounce.300ms="existingFileSearch" aria-label="Buscar arquivo" placeholder="Buscar arquivo..." class="w-full rounded-xl px-4 py-2.5 text-sm mb-2" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
                 <div class="max-h-48 overflow-y-auto rounded-xl" style="border: 1px solid var(--border-color);">
                     @forelse ($existingFileOptions as $option)
                         <button type="button" wire:click="pickExistingFile(@js($option['path']))" class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left text-sm transition hover:bg-[var(--bg-hover)]" style="border-bottom: 1px solid var(--border-color); color: var(--text-primary);">
@@ -102,7 +102,7 @@
                 <img src="{{ \Illuminate\Support\Facades\Storage::url($existingCoverImage) }}" class="w-full h-40 object-cover rounded-xl" alt="Imagem atual" />
                 <button type="button" wire:click="removeCoverImage" class="text-xs font-semibold text-red-600 hover:underline">Remover imagem</button>
             @elseif ($useExistingCoverImage)
-                <input type="text" wire:model.live.debounce.300ms="existingCoverImageSearch" placeholder="Buscar imagem..." class="w-full rounded-xl px-4 py-2.5 text-sm mb-2" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
+                <input type="text" wire:model.live.debounce.300ms="existingCoverImageSearch" aria-label="Buscar imagem" placeholder="Buscar imagem..." class="w-full rounded-xl px-4 py-2.5 text-sm mb-2" style="background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
                 <div class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto">
                     @forelse ($existingCoverImageOptions as $option)
                         <button type="button" wire:click="pickExistingCoverImage(@js($option['path']))" class="relative rounded-lg overflow-hidden" style="border: 1px solid var(--border-color);">

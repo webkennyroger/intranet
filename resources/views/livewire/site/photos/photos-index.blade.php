@@ -7,6 +7,7 @@
 @php
     $lightboxItems = $videos->map(fn ($video) => [
         'url' => $video->embedUrl(),
+        'href' => $video->externalUrl(),
         'name' => $video->title,
         'type' => 'video',
     ])->values();
@@ -17,10 +18,11 @@
 
     <!-- Abas Fotos / Vídeos -->
     <div class="flex justify-center">
-        <div class="inline-flex items-center gap-1.5 ui-card p-1.5">
+        <div class="inline-flex items-center gap-1.5 ui-card p-1.5" role="group" aria-label="Tipo de mídia">
         <button
             type="button"
             @click="activeTab = 'fotos'"
+            :aria-pressed="activeTab === 'fotos' ? 'true' : 'false'"
             class="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition"
             :class="activeTab === 'fotos' ? 'bg-(--brand-primary) text-white shadow-sm' : 'text-slate-500 dark:text-(--text-secondary) hover:bg-slate-100 dark:hover:bg-(--bg-hover)'"
         >
@@ -34,6 +36,7 @@
         <button
             type="button"
             @click="activeTab = 'videos'"
+            :aria-pressed="activeTab === 'videos' ? 'true' : 'false'"
             class="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition"
             :class="activeTab === 'videos' ? 'bg-(--brand-primary) text-white shadow-sm' : 'text-slate-500 dark:text-(--text-secondary) hover:bg-slate-100 dark:hover:bg-(--bg-hover)'"
         >

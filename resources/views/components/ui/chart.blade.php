@@ -45,13 +45,13 @@
         <div class="space-y-3">
             @foreach($bars as $bar)
                 <div class="flex items-center gap-3">
-                    <span class="w-24 flex-shrink-0 truncate text-xs" style="color: var(--text-secondary);" title="{{ $bar['label'] }}">
+                    <span class="w-24 shrink-0 truncate text-xs" style="color: var(--text-secondary);" title="{{ $bar['label'] }}">
                         {{ $bar['label'] }}
                     </span>
                     <div class="h-3 flex-1 overflow-hidden rounded-full" style="background-color: var(--bg-elevated);">
                         <div class="h-full rounded-full {{ $barColor }}" style="width: {{ $bar['percentage'] }}%;"></div>
                     </div>
-                    <span class="w-12 flex-shrink-0 text-right text-xs font-medium" style="color: var(--text-primary);">
+                    <span class="w-12 shrink-0 text-right text-xs font-medium" style="color: var(--text-primary);">
                         {{ $bar['value'] }}
                     </span>
                 </div>

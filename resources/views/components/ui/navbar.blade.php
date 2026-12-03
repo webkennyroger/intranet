@@ -12,7 +12,7 @@
     style="border-color: var(--border-color); background-color: var(--bg-surface);"
 >
     <div class="flex items-center gap-8 min-w-0">
-        <div class="flex-shrink-0">
+        <div class="shrink-0">
             @if(isset($brand))
                 {{ $brand }}
             @else
@@ -38,7 +38,7 @@
     </div>
 
     @if(isset($actions))
-        <div class="flex items-center gap-2 flex-shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
             {{ $actions }}
         </div>
     @endif

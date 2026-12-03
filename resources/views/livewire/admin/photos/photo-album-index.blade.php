@@ -64,7 +64,7 @@
         <div class="flex flex-col md:flex-row md:items-center gap-3">
             <div class="relative flex-1">
                 <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-sm" style="color: var(--text-muted);"></i>
-                <input type="text" wire:model.live.debounce.300ms="search" placeholder="Buscar por título do álbum..."
+                <input type="text" wire:model.live.debounce.300ms="search" aria-label="Buscar por título do álbum" placeholder="Buscar por título do álbum..."
                     class="w-full rounded-full pl-11 pr-4 py-2.5 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 transition"
                     style="background-color: var(--bg-elevated); border: 1px solid var(--border-color); color: var(--text-primary);" />
             </div>

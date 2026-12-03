@@ -12,7 +12,7 @@
     'icons' => [],
 ])
 
-<div class="flex flex-wrap items-center gap-9" style="border-bottom: 1px solid var(--border-color);">
+<div class="flex flex-wrap items-center gap-9" role="group" aria-label="Filtrar por" style="border-bottom: 1px solid var(--border-color);">
     @foreach ($tabs as $value => $tab)
         @php
             $label = is_array($tab) ? $tab['label'] : $tab;
@@ -24,6 +24,7 @@
         <button
             type="button"
             wire:click="{{ $action }}('{{ $value }}')"
+            aria-pressed="{{ $isActive ? 'true' : 'false' }}"
             class="group relative flex items-center gap-2 pb-3 text-[13px] font-medium transition"
             style="color: {{ $isActive ? $color : 'var(--text-primary)' }};"
         >

@@ -8,7 +8,10 @@
     layouts/admin — vale também para as rotas filhas, ex.:
     admin.articles.edit).
     sidebarCollapsed/mobileSidebarOpen controlam o colapso no desktop e o
-    off-canvas no mobile.
+    off-canvas no mobile. No celular, com o menu fechado ele fica "inert"
+    (fora da ordem de Tab e do leitor de tela, já que só está deslocado para
+    fora da tela); Esc fecha o menu aberto. O botão de cada grupo expansível
+    informa aria-expanded.
 --}}
 @props([
     'activeRoute' => null,
@@ -16,6 +19,10 @@
 
 <aside
     x-cloak
+    x-data="{ desktop: window.matchMedia('(min-width: 1024px)').matches }"
+    x-on:resize.window="desktop = window.matchMedia('(min-width: 1024px)').matches"
+    x-on:keydown.escape.window="mobileSidebarOpen = false"
+    :inert="! desktop && ! mobileSidebarOpen"
     :class="{
         'translate-x-0': mobileSidebarOpen,
         '-translate-x-full lg:translate-x-0': !mobileSidebarOpen,
@@ -96,6 +103,7 @@
                         <button
                             type="button"
                             x-ref="groupTrigger"
+                            :aria-expanded="(sidebarCollapsed ? flyoutOpen : open) ? 'true' : 'false'"
                             @click="toggle()"
                             @mouseenter="sidebarCollapsed && openFlyout()"
                             @mouseleave="sidebarCollapsed && scheduleClose()"

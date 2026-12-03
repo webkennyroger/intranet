@@ -19,11 +19,13 @@
     $fieldName = $attributes->wire('model')->value() ?: $attributes->get('name');
     $error ??= ($fieldName && isset($errors)) ? $errors->first($fieldName) : null;
     $errorId = ($attributes->get('id') ?: 'field-'.($fieldName ? preg_replace('/[^A-Za-z0-9_-]+/', '-', $fieldName) : Str::random(8))).'-error';
+    // id do campo: liga o <label for> ao input (nome acessível + clique no rótulo foca o campo)
+    $fieldId = $attributes->get('id') ?: 'campo-'.Str::uuid();
 @endphp
 
 <div class="space-y-1.5">
     @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
+        <label for="{{ $fieldId }}" class="block text-sm font-medium" style="color: var(--text-secondary);">
             {{ $label }}
         </label>
     @endif
@@ -39,6 +41,7 @@
 
         <input
             {{ $attributes->merge([
+                'id' => $fieldId,
                 'class' => 'w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200 ' .
                     ($icon ? 'pl-10 pr-4 ' : 'px-4 ') .
                     'py-2.5 text-sm ' .

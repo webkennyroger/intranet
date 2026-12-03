@@ -54,7 +54,7 @@
 >
     <template x-for="column in columns" :key="column.id">
         <div
-            class="flex w-72 flex-shrink-0 flex-col rounded-2xl"
+            class="flex w-72 shrink-0 flex-col rounded-2xl"
             style="background-color: var(--bg-surface); border: 1px solid var(--border-color);"
             @dragover.prevent
             @drop="dropOn(column.id)"

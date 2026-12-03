@@ -12,6 +12,18 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') — Intranet DPEMT</title>
+    <x-layout.theme-init />
+    {{-- Cores do modo escuro (as mesmas escadas neutras de SiteSetting::dark*BgFor()), fixas aqui porque esta página não lê a Aparência do banco. --}}
+    <style>
+        html.dark {
+            --bg-base: #0e0e11;
+            --bg-surface: #18181b;
+            --bg-elevated: #27272a;
+            --bg-hover: #3f3f46;
+            --bg-card: #18181b;
+            --border-color: #27272a;
+        }
+    </style>
     @vite(['resources/css/app.css'])
 </head>
 <body class="antialiased">

@@ -17,9 +17,14 @@
     'hint' => null,
 ])
 
+@php
+    // id do input: liga o <label for> ao campo (nome acessível + clique no rótulo foca o campo)
+    $fieldId = $attributes->get('id') ?: 'campo-'.Str::uuid();
+@endphp
+
 <div class="space-y-1.5">
     @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
+        <label for="{{ $fieldId }}" class="block text-sm font-medium" style="color: var(--text-secondary);">
             {{ $label }}
         </label>
     @endif
@@ -32,6 +37,7 @@
         <input
             type="time"
             {{ $attributes->merge([
+                'id' => $fieldId,
                 // [color-scheme:light] + dark:[color-scheme:dark]: o indicador
                 // nativo do <input type="time"> (ícone/setas do navegador) precisa
                 // saber se o fundo é claro ou escuro pra não ficar ilegível; este

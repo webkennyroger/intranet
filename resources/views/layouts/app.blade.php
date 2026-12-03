@@ -22,7 +22,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $pageTitle ? $pageTitle.' — ' : '' }}Intranet DPEMT</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <x-layout.theme-init />
+    <x-layout.icon-font />
     <!-- Variáveis CSS da marca (cores do site) -->
     @php
         $brand = \App\Models\SiteSetting::current();
@@ -82,6 +83,8 @@
     x-data="{ sidebarCollapsed: localStorage.getItem('sidebarCollapsed') !== 'false', mobileSidebarOpen: false }"
     x-init="$watch('sidebarCollapsed', (value) => localStorage.setItem('sidebarCollapsed', value))"
 >
+    <x-layout.skip-link />
+
     <!-- Header -->
     <x-layout.header />
 
@@ -98,7 +101,11 @@
 
     <!-- Conteúdo principal (slot) -->
     <div class="flex flex-col min-h-[calc(100vh-4rem)] lg:ml-64 transition-all duration-300" :class="sidebarCollapsed ? 'lg:ml-26!' : ''">
-        <main class="site-dark-bg flex-1 p-4 md:p-6 bg-slate-50">
+        <main id="conteudo" tabindex="-1" class="site-dark-bg flex-1 p-4 md:p-6 bg-slate-50 focus:outline-none">
+            {{-- Toda página precisa de um <h1>: as que não trazem o próprio (ex.: Início) ganham um oculto com o nome da página. --}}
+            @unless (str_contains((string) $slot, '<h1'))
+                <h1 class="sr-only">{{ $pageTitle ?: 'Intranet DPEMT' }}</h1>
+            @endunless
             {{ $slot }}
         </main>
 
@@ -113,6 +120,7 @@
     <!-- Notificações (toast) de toda ação de criar/editar/excluir/atualizar -->
     <x-ui.toast />
 
+    <x-layout.page-scripts />
     @livewireScripts
 </body>
 </html>

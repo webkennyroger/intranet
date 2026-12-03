@@ -22,14 +22,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Login' }} — Intranet DPEMT</title>
-    <script>
-        (function () {
-            var stored = localStorage.getItem('theme');
-            if (stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
+    <x-layout.theme-init />
     <style>
         :root {
             --brand-primary: {{ $brand->primary_color }};
@@ -58,6 +51,7 @@
 </head>
 <body class="antialiased" style="color: var(--text-primary);">
     {{ $slot }}
+    <x-layout.page-scripts />
     @livewireScripts
 </body>
 </html>

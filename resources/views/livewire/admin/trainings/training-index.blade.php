@@ -41,7 +41,7 @@
 
             <div class="ui-card px-4 py-2.5 flex items-center gap-2.5 flex-1">
                 <i class="fa-solid fa-magnifying-glass text-xs shrink-0" style="color: var(--text-muted);"></i>
-                <input type="text" wire:model.live.debounce.300ms="search" placeholder="Buscar por título..."
+                <input type="text" wire:model.live.debounce.300ms="search" aria-label="Buscar por título" placeholder="Buscar por título..."
                     class="flex-1 min-w-0 bg-transparent text-sm focus:outline-none"
                     style="color: var(--text-primary);" />
             </div>

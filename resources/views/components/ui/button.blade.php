@@ -22,9 +22,11 @@
     $variantStyles = [
         'primary' => 'background-color: var(--admin-primary, var(--brand-primary, #0C4A34)); color: #fff;',
         'secondary' => 'background-color: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-color);',
-        'danger' => 'background-color: #ef4444; color: #fff;',
-        'warning' => 'background-color: #f97316; color: #fff;',
-        'info' => 'background-color: #3b82f6; color: #fff;',
+        // Fundos escuros o bastante para o texto branco passar no contraste AA
+        // (>= 4,5:1): red-600, orange-700 e blue-600 do Tailwind v4.
+        'danger' => 'background-color: #e7000b; color: #fff;',
+        'warning' => 'background-color: #ca3500; color: #fff;',
+        'info' => 'background-color: #155dfc; color: #fff;',
         'ghost' => 'color: var(--text-secondary);',
         'link' => 'color: var(--admin-primary, var(--brand-primary, #0C4A34));',
         'outline' => 'border: 2px solid var(--admin-primary, var(--brand-primary, #0C4A34)); color: var(--admin-primary, var(--brand-primary, #0C4A34));',

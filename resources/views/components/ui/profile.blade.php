@@ -26,7 +26,7 @@
     {{ $attributes->merge(['class' => 'flex items-center gap-3 p-3 rounded-xl']) }}
     style="background-color: var(--bg-card); border: 1px solid var(--border-color);"
 >
-    <div class="flex-shrink-0">
+    <div class="shrink-0">
         @if($avatar)
             <img src="{{ $avatar }}" alt="{{ $name }}" class="{{ $boxClass }} rounded-lg object-cover" />
         @else
@@ -46,7 +46,7 @@
     </div>
 
     @if($slot->isNotEmpty())
-        <div class="flex items-center gap-1 flex-shrink-0">
+        <div class="flex items-center gap-1 shrink-0">
             {{ $slot }}
         </div>
     @endif

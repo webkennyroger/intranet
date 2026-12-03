@@ -39,7 +39,7 @@
 @endphp
 
 <span
-    {{ $attributes->merge(['class' => 'inline-flex items-center justify-center flex-shrink-0 select-none leading-none ' . ($circle ? 'rounded-full' : 'rounded-sm')]) }}
+    {{ $attributes->merge(['class' => 'inline-flex items-center justify-center shrink-0 select-none leading-none ' . ($circle ? 'rounded-full' : 'rounded-sm')]) }}
     style="width: {{ $px }}px; height: {{ $px }}px; font-size: {{ (int) round($px * 0.75) }}px; @if($circle) background-color: var(--bg-elevated); border: 1px solid var(--border-color); overflow: hidden; @endif"
     role="img"
     aria-label="{{ $ariaLabel }}"

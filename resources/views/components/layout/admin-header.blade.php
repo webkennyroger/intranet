@@ -16,7 +16,7 @@
         </x-ui.tooltip>
     </div>
 
-    <div class="flex items-center gap-2" x-data="{ userMenuOpen: false }">
+    <div class="flex items-center gap-2" x-data="{ userMenuOpen: false }" @keydown.escape="userMenuOpen = false">
         <x-ui.tooltip text="Ir para o site" position="bottom">
             <a href="{{ route('inicio') }}" target="_blank" rel="noopener" class="relative p-2 rounded-full hover:bg-black/10 transition inline-flex items-center justify-center" style="color: inherit;" aria-label="Ir para o site">
                 <i class="fa-solid fa-globe text-lg"></i>
@@ -29,7 +29,7 @@
 
         <div class="relative">
             <button @click="userMenuOpen = !userMenuOpen"
-                aria-label="Menu do usuário {{ auth()->user()->name }}" :aria-expanded="userMenuOpen"
+                aria-label="Menu do usuário {{ auth()->user()->name }}" aria-haspopup="true" :aria-expanded="userMenuOpen ? 'true' : 'false'"
                 class="flex items-center gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-black/10 transition">
                 <div class="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center text-white font-bold text-xs shrink-0"
                     style="background-color: var(--admin-primary);">

@@ -42,7 +42,7 @@
                     @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { items: JSON.parse($el.closest('[data-lightbox-items]').dataset.lightboxItems), index: {{ $index }} } }))"
                     class="ui-card overflow-hidden hover:shadow-md transition group cursor-pointer"
                 >
-                    <img src="{{ \Illuminate\Support\Facades\Storage::url($photo->image_path) }}" alt="{{ $photo->caption }}" class="w-full h-32 object-cover group-hover:scale-105 transition duration-500">
+                    <img src="{{ \Illuminate\Support\Facades\Storage::url($photo->image_path) }}" alt="{{ $photo->caption ?: 'Foto '.($index + 1).' do álbum '.$album->title }}" class="w-full h-32 object-cover group-hover:scale-105 transition duration-500">
                 </button>
             @endforeach
         </div>

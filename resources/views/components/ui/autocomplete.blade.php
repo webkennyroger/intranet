@@ -13,6 +13,11 @@
     'hint' => null,
 ])
 
+@php
+    // id do input: liga o <label for> ao campo (nome acessível + clique no rótulo foca o campo)
+    $fieldId = $attributes->get('id') ?: 'campo-'.Str::uuid();
+@endphp
+
 <div
     x-data="{
         open: false,
@@ -37,7 +42,7 @@
     class="relative space-y-1.5"
 >
     @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
+        <label for="{{ $fieldId }}" class="block text-sm font-medium" style="color: var(--text-secondary);">
             {{ $label }}
         </label>
     @endif
@@ -51,6 +56,7 @@
             x-on:input="search = $event.target.value; open = true"
             x-on:focus="open = true"
             {{ $attributes->merge([
+                'id' => $fieldId,
                 'class' => 'w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200 px-4 py-2.5 text-sm ' .
                     ($error ? 'border-red-500/50 focus:ring-red-500/40' : '')
             ]) }}

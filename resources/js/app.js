@@ -99,8 +99,10 @@ function highlightHtml(code) {
 // preserva espaçamento sensível de inline (ex. dentro de <pre>), mas é
 // suficiente pra conferir/ajustar a estrutura do artigo.
 function formatHtmlCode(html) {
-    const container = document.createElement('div');
-    container.innerHTML = html;
+    // DOMParser devolve um documento inerte: nenhuma <img onerror>/<script> do
+    // HTML do artigo executa ao ser lida (com innerHTML num <div> solto, o
+    // navegador chega a carregar imagens e disparar onerror).
+    const container = new DOMParser().parseFromString(html, 'text/html').body;
     const voidTags = ['img', 'br', 'hr', 'input', 'meta', 'link', 'source', 'col', 'area'];
 
     const walk = (node, depth) => {

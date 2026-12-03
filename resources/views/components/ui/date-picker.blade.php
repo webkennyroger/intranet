@@ -12,6 +12,8 @@
 
 @php
     $modelName = $attributes->wire('model')->value();
+    // id do botão: liga o <label for> ao campo (nome acessível + clique no rótulo foca o campo)
+    $fieldId = $attributes->get('id') ?: 'campo-'.Str::uuid();
 @endphp
 
 <div
@@ -30,7 +32,7 @@
     class="relative space-y-1.5"
 >
     @if($label)
-        <label class="block text-sm font-medium" style="color: var(--text-secondary);">
+        <label for="{{ $fieldId }}" class="block text-sm font-medium" style="color: var(--text-secondary);">
             {{ $label }}
         </label>
     @endif
@@ -44,6 +46,7 @@
             type="button"
             @click="open = !open"
             {{ $attributes->whereDoesntStartWith('wire:model')->merge([
+                'id' => $fieldId,
                 'class' => 'w-full rounded-xl focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200 pl-10 pr-4 py-2.5 text-sm text-left ' .
                     ($error ? 'border-red-500/50 focus:ring-red-500/40' : '')
             ]) }}

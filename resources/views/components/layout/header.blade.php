@@ -16,7 +16,8 @@
                 </svg>
             </div>
             <div>
-                <h1 class="font-extrabold text-sm uppercase tracking-wider leading-tight text-white">Intranet DPEMT</h1>
+                {{-- <p>, não <h1>: o título da página (site/page-header, article-show) é o único <h1> do documento. --}}
+                <p class="font-extrabold text-sm uppercase tracking-wider leading-tight text-white">Intranet DPEMT</p>
                 <p class="text-[10px] text-white/70 uppercase tracking-widest font-medium">Defensoria Pública do Estado de Mato Grosso</p>
             </div>
         </div>
@@ -33,7 +34,7 @@
         </form>
     </div>
 
-    <div class="flex items-center gap-4" x-data="{ userMenuOpen: false }">
+    <div class="flex items-center gap-4" x-data="{ userMenuOpen: false }" @keydown.escape="userMenuOpen = false">
         {{-- No celular o campo de busca acima fica escondido: este ícone leva à página de busca (que tem o próprio campo). --}}
         <a href="{{ route('search') }}" aria-label="Buscar" class="md:hidden relative p-2 rounded-full hover:bg-black/10 text-white/90 transition">
             <i class="fa-solid fa-magnifying-glass"></i>
@@ -44,7 +45,7 @@
         <div class="h-6 w-px bg-white/20 hidden sm:block"></div>
 
         <div class="relative">
-            <button @click="userMenuOpen = !userMenuOpen" aria-label="Menu do usuário {{ auth()->user()->name }}" :aria-expanded="userMenuOpen" class="flex items-center gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-black/10 transition">
+            <button @click="userMenuOpen = !userMenuOpen" aria-label="Menu do usuário {{ auth()->user()->name }}" aria-haspopup="true" :aria-expanded="userMenuOpen ? 'true' : 'false'" class="flex items-center gap-2.5 cursor-pointer p-1 rounded-lg hover:bg-black/10 transition">
                 <div class="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center overflow-hidden">
                     <i class="fa-solid fa-user-tie text-sm text-white"></i>
                 </div>
