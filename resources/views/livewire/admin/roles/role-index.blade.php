@@ -68,7 +68,7 @@
                             <x-ui.tooltip text="Excluir">
                                 <button
                                     type="button"
-                                    @click="confirmAction('Confirma a exclusão do papel \'{{ $role->name }}\'?', () => $wire.deleteRole({{ $role->id }}))"
+                                    @click="confirmAction(@js('Confirma a exclusão do papel "'.$role->name.'"?'), () => $wire.deleteRole({{ $role->id }}))"
                                     class="text-xs text-(--text-muted) hover:text-red-600"
                                 >
                                     <i class="fa-solid fa-trash"></i>

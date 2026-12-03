@@ -120,8 +120,8 @@
                 <x-ui.card>
                     <x-slot:header><span class="font-semibold" style="color: var(--text-primary);">Imagem em destaque</span></x-slot:header>
                     <div class="space-y-3">
-                        {{-- Arquivo recusado pela validação (ex.: .php) não tem pré-visualização: temporaryUrl() lançaria exceção. --}}
-                        @if ($featuredImage && ! $errors->has('featuredImage'))
+                        {{-- Só imagem que o Livewire sabe pré-visualizar: temporaryUrl() lança exceção para qualquer outro arquivo (ex.: PDF). Não dá para confiar no erro de validação, que some a cada validate() de outra ação. --}}
+                        @if ($featuredImage?->isPreviewable())
                             <img src="{{ $featuredImage->temporaryUrl() }}" class="w-full h-32 object-cover rounded-xl" alt="Pré-visualização" />
                         @elseif ($existingFeaturedImage)
                             <img src="{{ \Illuminate\Support\Facades\Storage::url($existingFeaturedImage) }}" class="w-full h-32 object-cover rounded-xl" alt="Imagem atual" />

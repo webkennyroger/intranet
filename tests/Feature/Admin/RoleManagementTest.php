@@ -4,7 +4,9 @@ use App\Livewire\Admin\Roles\RoleIndex;
 use App\Models\User;
 use App\Services\PermissionManager;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 test('a Super Administrador can view the roles management page', function () {
     actingAsRole('Super Administrador');
@@ -160,4 +162,42 @@ test('a custom role with members assigned cannot be deleted', function () {
         ->assertHasErrors(['delete']);
 
     expect(Role::find($role->id))->not->toBeNull();
+});
+
+test('saving the matrix ignores permission names the system does not know instead of failing', function () {
+    actingAsRole('Super Administrador');
+    $role = Role::where('name', 'Defensor')->first();
+
+    Livewire::test(RoleIndex::class)
+        ->call('selectRole', $role->id)
+        ->set('selectedPermissions', ['council.view', 'nao.existe', 'articles.view'])
+        ->call('savePermissions')
+        ->assertDispatched('toast');
+
+    expect($role->refresh()->permissions->pluck('name')->sort()->values()->all())
+        ->toBe(['articles.view', 'council.view']);
+});
+
+test('saving the matrix creates a known permission that the database does not have yet', function () {
+    actingAsRole('Super Administrador');
+    $role = Role::where('name', 'Defensor')->first();
+    Permission::where('name', 'forum.delete')->delete();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    Livewire::test(RoleIndex::class)
+        ->call('selectRole', $role->id)
+        ->call('selectAll')
+        ->call('savePermissions')
+        ->assertDispatched('toast');
+
+    expect($role->refresh()->hasPermissionTo('forum.delete'))->toBeTrue();
+});
+
+test('the delete button of a role whose name has quotes still renders a valid confirmation', function () {
+    actingAsRole('Super Administrador');
+    Role::create(['name' => "Coord. d'Área \"Sul\"", 'guard_name' => 'web']);
+
+    Livewire::test(RoleIndex::class)
+        ->assertSee('Confirma a exclusão do papel')
+        ->assertDontSee("papel 'Coord. d'Área", false);
 });

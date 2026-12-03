@@ -276,3 +276,17 @@ test('the body image error is shown next to the editor', function () {
         ->set('bodyImage', UploadedFile::fake()->create('foto.bmp', 10, 'image/bmp'))
         ->assertSee('O campo imagem deve ser um arquivo do tipo: jpg, jpeg, png, gif, webp.');
 });
+
+test('a refused featured image does not break the form when another action validates later and clears the errors', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+
+    // O erro do destaque some quando outra ação (aqui, a imagem do corpo) valida: a prévia
+    // não pode depender dele, senão temporaryUrl() de um PDF derruba o formulário.
+    newArticleFormFilledIn()
+        ->set('featuredImage', UploadedFile::fake()->create('edital.pdf', 10, 'application/pdf'))
+        ->assertHasErrors(['featuredImage'])
+        ->set('bodyImage', UploadedFile::fake()->image('foto.jpg'))
+        ->assertHasNoErrors()
+        ->assertOk();
+});

@@ -78,8 +78,13 @@ class RoleIndex extends Component
             return;
         }
 
-        $role->syncPermissions($this->selectedPermissions);
-        ActivityLogger::updated($role, ['permissions' => ['old' => null, 'new' => count($this->selectedPermissions).' permissões concedidas']]);
+        // A lista vem do navegador: só vale o que o sistema conhece (um nome inventado faria o
+        // Spatie estourar), e as permissões novas de uma atualização ainda sem o seeder são criadas aqui.
+        $permissions = array_values(array_intersect($this->selectedPermissions, PermissionManager::inventory()));
+        (new PermissionManager)->ensureAll();
+
+        $role->syncPermissions($permissions);
+        ActivityLogger::updated($role, ['permissions' => ['old' => null, 'new' => count($permissions).' permissões concedidas']]);
 
         $this->dispatch('toast', title: 'Papel', message: "Permissões de \"{$role->name}\" salvas com sucesso.", variant: 'success');
     }
