@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Videos;
 use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Video;
 use App\Services\ActivityLogger;
+use App\Services\LikeSearch;
 use App\Services\StoredFiles;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
@@ -166,7 +167,7 @@ class VideoIndex extends Component
     public function videos()
     {
         return $this->paginateClamped(
-            Video::when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+            Video::when($this->search !== '', fn ($query) => LikeSearch::apply($query, ['title'], $this->search))
                 ->when($this->status === 'published', fn ($query) => $query->where('is_published', true))
                 ->when($this->status === 'draft', fn ($query) => $query->where('is_published', false))
                 ->latest()

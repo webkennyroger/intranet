@@ -5,6 +5,7 @@ namespace App\Livewire\Site\Documents;
 use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Document;
 use App\Models\DocumentCategory;
+use App\Services\LikeSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -57,10 +58,7 @@ class DocumentsIndex extends Component
         $query = Document::with('category')->where('is_published', true);
 
         if ($this->search !== '') {
-            $query->where(function ($q) {
-                $q->where('title', 'like', '%'.$this->search.'%')
-                    ->orWhere('description', 'like', '%'.$this->search.'%');
-            });
+            LikeSearch::apply($query, ['title', 'description'], $this->search);
         }
 
         if ($this->categoryId !== '') {

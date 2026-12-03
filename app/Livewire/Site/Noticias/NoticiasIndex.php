@@ -3,7 +3,9 @@
 namespace App\Livewire\Site\Noticias;
 
 use App\Livewire\Concerns\ClampsPagination;
+use App\Livewire\Concerns\TogglesLikes;
 use App\Models\Article;
+use App\Services\LikeSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -19,7 +21,7 @@ use Livewire\WithPagination;
  */
 class NoticiasIndex extends Component
 {
-    use ClampsPagination, WithPagination;
+    use ClampsPagination, TogglesLikes, WithPagination;
 
     public string $search = '';
 
@@ -40,13 +42,8 @@ class NoticiasIndex extends Component
     public function toggleLike(int $articleId): void
     {
         $article = $this->noticiasQuery()->findOrFail($articleId);
-        $user = auth()->user();
 
-        if ($article->isLikedBy($user)) {
-            $article->likedByUsers()->detach($user->id);
-        } else {
-            $article->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($article, auth()->user());
     }
 
     private function noticiasQuery(): Builder
@@ -65,10 +62,7 @@ class NoticiasIndex extends Component
         $query = $this->noticiasQuery()->withLikeState(auth()->id())->with(['categories', 'author']);
 
         if ($this->search !== '') {
-            $query->where(function ($q) {
-                $q->where('title', 'like', '%'.$this->search.'%')
-                    ->orWhere('excerpt', 'like', '%'.$this->search.'%');
-            });
+            LikeSearch::apply($query, ['title', 'excerpt'], $this->search);
         }
 
         if ($this->year !== '') {
@@ -80,14 +74,13 @@ class NoticiasIndex extends Component
 
     public function render(): View
     {
-        // Agrupa os anos em PHP (em vez de YEAR()/strftime() no banco) pra
-        // não depender de uma função específica do driver SQLite/MySQL.
+        // Ano => quantidade, agrupado no banco (o projeto roda em SQLite).
         $archiveYears = $this->noticiasQuery()
             ->whereNotNull('published_at')
-            ->get(['published_at'])
-            ->groupBy(fn ($article) => $article->published_at->year)
-            ->map->count()
-            ->sortKeysDesc();
+            ->selectRaw("cast(strftime('%Y', published_at) as integer) as archive_year, count(*) as total")
+            ->groupBy('archive_year')
+            ->orderByDesc('archive_year')
+            ->pluck('total', 'archive_year');
 
         return view('livewire.site.noticias.noticias-index', [
             'archiveYears' => $archiveYears,

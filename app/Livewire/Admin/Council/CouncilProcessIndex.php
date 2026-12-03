@@ -157,7 +157,7 @@ class CouncilProcessIndex extends Component
     #[Computed]
     public function processes(): LengthAwarePaginator
     {
-        return $this->paginateClamped($this->filteredProcesses()->orderByDesc('sei_number'));
+        return $this->paginateClamped($this->filteredProcesses()->orderByDesc('sei_number')->orderByDesc('id'));
     }
 
     #[Computed]

@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Document;
 use App\Models\DocumentCategory;
 use App\Services\ActivityLogger;
+use App\Services\LikeSearch;
 use App\Services\StoredFiles;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -92,7 +93,7 @@ class DocumentIndex extends Component
 
         $this->validate([
             'categoryName' => 'required|string|max:255',
-            'categoryIcon' => 'required|string|max:50',
+            'categoryIcon' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9-]+$/'],
             'categoryColor' => 'required|regex:/^#[0-9a-fA-F]{6}$/',
         ]);
 
@@ -260,7 +261,7 @@ class DocumentIndex extends Component
     {
         return $this->paginateClamped(
             Document::with('category')
-                ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+                ->when($this->search !== '', fn ($query) => LikeSearch::apply($query, ['title'], $this->search))
                 ->latest()
         );
     }

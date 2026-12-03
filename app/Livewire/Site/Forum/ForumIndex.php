@@ -3,6 +3,7 @@
 namespace App\Livewire\Site\Forum;
 
 use App\Livewire\Concerns\ClampsPagination;
+use App\Livewire\Concerns\ThrottlesWrites;
 use App\Models\ForumTopic;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
  */
 class ForumIndex extends Component
 {
-    use ClampsPagination, WithPagination;
+    use ClampsPagination, ThrottlesWrites, WithPagination;
 
     #[Validate('required|string|min:3|max:255')]
     public string $title = '';
@@ -32,6 +33,10 @@ class ForumIndex extends Component
      */
     public function createTopic(): void
     {
+        if ($this->tooManyWrites('forum')) {
+            return;
+        }
+
         $this->title = trim($this->title);
         $this->body = trim($this->body);
         $this->validate();

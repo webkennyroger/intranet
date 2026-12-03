@@ -3,6 +3,7 @@
 namespace App\Livewire\Site\Mural;
 
 use App\Livewire\Concerns\ClampsPagination;
+use App\Livewire\Concerns\TogglesLikes;
 use App\Models\Article;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
  */
 class ArticlesByTag extends Component
 {
-    use ClampsPagination, WithPagination;
+    use ClampsPagination, TogglesLikes, WithPagination;
 
     public string $tag;
 
@@ -38,13 +39,8 @@ class ArticlesByTag extends Component
     public function toggleLike(int $articleId): void
     {
         $article = $this->taggedQuery()->findOrFail($articleId);
-        $user = auth()->user();
 
-        if ($article->isLikedBy($user)) {
-            $article->likedByUsers()->detach($user->id);
-        } else {
-            $article->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($article, auth()->user());
     }
 
     /**

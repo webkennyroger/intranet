@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Site\Home;
 
+use App\Livewire\Concerns\TogglesLikes;
 use App\Models\Article;
 use App\Models\BirthdayBanner;
 use App\Models\Event;
@@ -22,28 +23,20 @@ use Livewire\Component;
  */
 class HomeIndex extends Component
 {
+    use TogglesLikes;
+
     public function toggleLike(int $articleId): void
     {
         $article = Article::published()->findOrFail($articleId);
-        $user = auth()->user();
 
-        if ($article->isLikedBy($user)) {
-            $article->likedByUsers()->detach($user->id);
-        } else {
-            $article->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($article, auth()->user());
     }
 
     public function toggleAlbumLike(int $albumId): void
     {
         $album = PhotoAlbum::where('is_published', true)->findOrFail($albumId);
-        $user = auth()->user();
 
-        if ($album->isLikedBy($user)) {
-            $album->likedByUsers()->detach($user->id);
-        } else {
-            $album->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($album, auth()->user());
     }
 
     public function render(): View
@@ -209,6 +202,7 @@ class HomeIndex extends Component
             'cover' => $video->thumbnailUrl(),
             'url' => null,
             'embedUrl' => $video->embedUrl(),
+            'href' => $video->externalUrl(),
             'countLabel' => 'Vídeo',
             'date' => $video->created_at,
         ]);

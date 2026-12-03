@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Training;
 use App\Models\TrainingCategory;
 use App\Services\ActivityLogger;
+use App\Services\LikeSearch;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -89,7 +90,7 @@ class TrainingIndex extends Component
 
         $this->validate([
             'categoryName' => 'required|string|max:255',
-            'categoryIcon' => 'required|string|max:50',
+            'categoryIcon' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9-]+$/'],
             'categoryColor' => 'required|regex:/^#[0-9a-fA-F]{6}$/',
         ]);
 
@@ -236,7 +237,7 @@ class TrainingIndex extends Component
     {
         return $this->paginateClamped(
             Training::with('category')
-                ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+                ->when($this->search !== '', fn ($query) => LikeSearch::apply($query, ['title'], $this->search))
                 ->latest()
         );
     }

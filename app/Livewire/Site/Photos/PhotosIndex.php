@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Site\Photos;
 
+use App\Livewire\Concerns\TogglesLikes;
 use App\Models\PhotoAlbum;
 use App\Models\Video;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 
 /**
@@ -13,33 +15,38 @@ use Livewire\Component;
  */
 class PhotosIndex extends Component
 {
+    use TogglesLikes;
+
     public function toggleAlbumLike(int $albumId): void
     {
         $album = PhotoAlbum::where('is_published', true)->findOrFail($albumId);
-        $user = auth()->user();
 
-        if ($album->isLikedBy($user)) {
-            $album->likedByUsers()->detach($user->id);
-        } else {
-            $album->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($album, auth()->user());
     }
 
     public function toggleVideoLike(int $videoId): void
     {
         $video = Video::where('is_published', true)->findOrFail($videoId);
-        $user = auth()->user();
 
-        if ($video->isLikedBy($user)) {
-            $video->likedByUsers()->detach($user->id);
-        } else {
-            $video->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($video, auth()->user());
     }
 
+    /**
+     * Só vídeos publicados (o id vem do cliente) e, por usuário e vídeo, uma
+     * visualização a cada 5 minutos: repetir a chamada não infla o contador.
+     */
     public function incrementVideoViews(int $videoId): void
     {
-        Video::where('is_published', true)->findOrFail($videoId)->incrementViews();
+        $video = Video::where('is_published', true)->findOrFail($videoId);
+
+        $key = 'video-view:'.auth()->id().':'.$video->id;
+
+        if (RateLimiter::tooManyAttempts($key, 1)) {
+            return;
+        }
+
+        RateLimiter::hit($key, 300);
+        $video->incrementViews();
     }
 
     /**

@@ -25,8 +25,21 @@ class EventsIndex extends Component
         $this->year = now()->year;
     }
 
+    /**
+     * `month` e `year` são propriedades públicas (o cliente pode forjá-las):
+     * valores fora do calendário voltam para um intervalo válido, senão o
+     * Carbon lançaria exceção e a página daria erro 500.
+     */
+    private function clampPeriod(): void
+    {
+        $this->month = min(12, max(1, $this->month));
+        $this->year = min(2100, max(1900, $this->year));
+    }
+
     public function previousMonth(): void
     {
+        $this->clampPeriod();
+
         $date = Carbon::create($this->year, $this->month, 1)->subMonth();
         $this->month = $date->month;
         $this->year = $date->year;
@@ -34,6 +47,8 @@ class EventsIndex extends Component
 
     public function nextMonth(): void
     {
+        $this->clampPeriod();
+
         $date = Carbon::create($this->year, $this->month, 1)->addMonth();
         $this->month = $date->month;
         $this->year = $date->year;
@@ -47,6 +62,8 @@ class EventsIndex extends Component
 
     public function render()
     {
+        $this->clampPeriod();
+
         $firstOfMonth = Carbon::create($this->year, $this->month, 1);
 
         $monthEvents = Event::with('category')

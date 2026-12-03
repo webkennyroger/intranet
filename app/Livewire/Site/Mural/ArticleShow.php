@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Site\Mural;
 
+use App\Livewire\Concerns\ThrottlesWrites;
+use App\Livewire\Concerns\TogglesLikes;
 use App\Models\Article;
 use App\Models\Comment;
 use Illuminate\Contracts\View\View;
@@ -14,6 +16,8 @@ use Livewire\Component;
  */
 class ArticleShow extends Component
 {
+    use ThrottlesWrites, TogglesLikes;
+
     public Article $article;
 
     #[Validate('required|string|max:2000', as: 'comentário')]
@@ -38,17 +42,19 @@ class ArticleShow extends Component
 
     public function toggleLike(): void
     {
-        $user = auth()->user();
-
-        if ($this->article->isLikedBy($user)) {
-            $this->article->likedByUsers()->detach($user->id);
-        } else {
-            $this->article->likedByUsers()->attach($user->id);
+        if ($this->tooManyWrites('article')) {
+            return;
         }
+
+        $this->toggleLikeFor($this->article, auth()->user());
     }
 
     public function addComment(): void
     {
+        if ($this->tooManyWrites('article')) {
+            return;
+        }
+
         $this->validateOnly('newComment');
 
         Comment::create([
@@ -75,6 +81,10 @@ class ArticleShow extends Component
 
     public function addReply(): void
     {
+        if ($this->tooManyWrites('article')) {
+            return;
+        }
+
         $this->validateOnly('newReply');
 
         // $replyingToId vem de startReply(), que só recebe o id clicado na

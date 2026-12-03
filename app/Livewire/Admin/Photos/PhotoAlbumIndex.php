@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Photo;
 use App\Models\PhotoAlbum;
 use App\Services\ActivityLogger;
+use App\Services\LikeSearch;
 use App\Services\StoredFiles;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
@@ -174,8 +175,9 @@ class PhotoAlbumIndex extends Component
     {
         return $this->paginateClamped(
             PhotoAlbum::withCount('photos')
-                ->when($this->search !== '', fn ($query) => $query->where('title', 'like', "%{$this->search}%"))
+                ->when($this->search !== '', fn ($query) => LikeSearch::apply($query, ['title'], $this->search))
                 ->latest('event_date')
+                ->latest('id')
         );
     }
 

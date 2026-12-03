@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ClampsPagination;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use App\Services\ActivityLogger;
+use App\Services\LikeSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -38,9 +39,8 @@ class AdminForumIndex extends Component
      */
     private function filteredQuery(): Builder
     {
-        return ForumTopic::when($this->search !== '', fn ($query) => $query->where(fn ($query) => $query
-            ->where('title', 'like', "%{$this->search}%")
-            ->orWhereHas('author', fn ($query) => $query->where('name', 'like', "%{$this->search}%"))));
+        return ForumTopic::when($this->search !== '', fn ($query) => $query->where(fn ($query) => LikeSearch::apply($query, ['title'], $this->search)
+            ->orWhereHas('author', fn ($query) => LikeSearch::apply($query, ['name'], $this->search))));
     }
 
     public function delete(int $topicId): void

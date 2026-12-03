@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Site\Photos;
 
+use App\Livewire\Concerns\TogglesLikes;
 use App\Models\PhotoAlbum;
 use Livewire\Component;
 
@@ -11,6 +12,8 @@ use Livewire\Component;
  */
 class PhotoAlbumShow extends Component
 {
+    use TogglesLikes;
+
     public PhotoAlbum $album;
 
     public function mount(PhotoAlbum $album): void
@@ -26,13 +29,7 @@ class PhotoAlbumShow extends Component
     {
         abort_unless($this->album->is_published, 404);
 
-        $user = auth()->user();
-
-        if ($this->album->isLikedBy($user)) {
-            $this->album->likedByUsers()->detach($user->id);
-        } else {
-            $this->album->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($this->album, auth()->user());
     }
 
     public function render()

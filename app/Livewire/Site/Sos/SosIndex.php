@@ -3,7 +3,9 @@
 namespace App\Livewire\Site\Sos;
 
 use App\Livewire\Concerns\ClampsPagination;
+use App\Livewire\Concerns\TogglesLikes;
 use App\Models\Article;
+use App\Services\LikeSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -19,7 +21,7 @@ use Livewire\WithPagination;
  */
 class SosIndex extends Component
 {
-    use ClampsPagination, WithPagination;
+    use ClampsPagination, TogglesLikes, WithPagination;
 
     public string $search = '';
 
@@ -40,13 +42,8 @@ class SosIndex extends Component
     public function toggleLike(int $articleId): void
     {
         $article = $this->sosQuery()->findOrFail($articleId);
-        $user = auth()->user();
 
-        if ($article->isLikedBy($user)) {
-            $article->likedByUsers()->detach($user->id);
-        } else {
-            $article->likedByUsers()->attach($user->id);
-        }
+        $this->toggleLikeFor($article, auth()->user());
     }
 
     private function sosQuery(): Builder
@@ -65,10 +62,7 @@ class SosIndex extends Component
         $query = $this->sosQuery()->withLikeState(auth()->id())->with(['categories', 'author']);
 
         if ($this->search !== '') {
-            $query->where(function ($q) {
-                $q->where('title', 'like', '%'.$this->search.'%')
-                    ->orWhere('excerpt', 'like', '%'.$this->search.'%');
-            });
+            LikeSearch::apply($query, ['title', 'excerpt'], $this->search);
         }
 
         if ($this->period !== '') {

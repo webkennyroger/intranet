@@ -6,6 +6,7 @@ use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Article;
 use App\Models\Category;
 use App\Services\ActivityLogger;
+use App\Services\LikeSearch;
 use App\Services\StoredFiles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -179,10 +180,7 @@ class ArticleIndex extends Component
         $query = Article::with(['categories', 'author'])->withCount('likedByUsers');
 
         if ($this->search !== '') {
-            $query->where(function ($q) {
-                $q->where('title', 'like', '%'.$this->search.'%')
-                    ->orWhere('excerpt', 'like', '%'.$this->search.'%');
-            });
+            LikeSearch::apply($query, ['title', 'excerpt'], $this->search);
         }
 
         if ($this->categoryId !== '') {
@@ -204,7 +202,7 @@ class ArticleIndex extends Component
     #[Computed]
     public function articles(): LengthAwarePaginator
     {
-        return $this->paginateClamped($this->filteredQuery()->latest('published_at'), 6);
+        return $this->paginateClamped($this->filteredQuery()->latest('published_at')->latest('id'), 6);
     }
 
     #[Computed]
@@ -215,13 +213,13 @@ class ArticleIndex extends Component
 
     public function render()
     {
-        // Agrupa os anos em PHP (em vez de YEAR()/strftime() no banco) pra
-        // não depender de uma função específica do driver SQLite/MySQL.
+        // Ano => quantidade, agrupado no banco (o projeto roda em SQLite): evita
+        // carregar o published_at de todos os artigos a cada tecla digitada.
         $archiveYears = Article::whereNotNull('published_at')
-            ->get(['published_at'])
-            ->groupBy(fn ($article) => $article->published_at->year)
-            ->map->count()
-            ->sortKeysDesc();
+            ->selectRaw("cast(strftime('%Y', published_at) as integer) as archive_year, count(*) as total")
+            ->groupBy('archive_year')
+            ->orderByDesc('archive_year')
+            ->pluck('total', 'archive_year');
 
         return view('livewire.admin.articles.article-index', [
             'totalArticles' => Article::count(),

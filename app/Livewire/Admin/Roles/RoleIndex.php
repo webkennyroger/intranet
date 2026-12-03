@@ -175,8 +175,19 @@ class RoleIndex extends Component
             return;
         }
 
-        if ($role->users()->count() > 0) {
+        // Conta também os usuários excluídos (soft delete): apagar o papel removeria
+        // o vínculo deles em model_has_roles, e a restauração voltaria sem papel.
+        $activeUsers = $role->users()->count();
+        $trashedUsers = $role->users()->onlyTrashed()->count();
+
+        if ($activeUsers > 0) {
             $this->addError('delete', 'Não é possível excluir um papel com usuários atribuídos. Troque o papel desses usuários primeiro.');
+
+            return;
+        }
+
+        if ($trashedUsers > 0) {
+            $this->addError('delete', 'Não é possível excluir um papel atribuído a usuários excluídos. Restaure esses usuários e troque o papel deles, ou exclua-os definitivamente, primeiro.');
 
             return;
         }

@@ -7,6 +7,7 @@ use App\Models\Document;
 use App\Models\Event;
 use App\Models\ForumTopic;
 use App\Models\Training;
+use App\Services\LikeSearch;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -71,13 +72,7 @@ class SearchIndex extends Component
      */
     private function matching(Builder $query, array $columns, string $like): Builder
     {
-        $grammar = $query->getQuery()->getGrammar();
-
-        return $query->where(function (Builder $group) use ($columns, $grammar, $like): void {
-            foreach ($columns as $column) {
-                $group->orWhereRaw($grammar->wrap($column)." like ? escape '!'", [$like]);
-            }
-        });
+        return LikeSearch::applyPattern($query, $columns, $like);
     }
 
     /**
@@ -217,7 +212,7 @@ class SearchIndex extends Component
      */
     private function groups(string $term): Collection
     {
-        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+        $like = LikeSearch::pattern($term);
 
         return collect([
             ['key' => 'mural', 'label' => 'Mural', 'icon' => 'newspaper', 'url' => route('mural.index'), 'items' => $this->articles('mural', $like)],

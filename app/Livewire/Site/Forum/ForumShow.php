@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Site\Forum;
 
+use App\Livewire\Concerns\ThrottlesWrites;
 use App\Models\ForumReply;
 use App\Models\ForumTopic;
 use Livewire\Attributes\Validate;
@@ -16,6 +17,8 @@ use Livewire\Component;
  */
 class ForumShow extends Component
 {
+    use ThrottlesWrites;
+
     public ForumTopic $topic;
 
     #[Validate('required|string|min:2|max:5000', as: 'resposta')]
@@ -40,6 +43,10 @@ class ForumShow extends Component
      */
     public function addReply(): void
     {
+        if ($this->tooManyWrites('forum')) {
+            return;
+        }
+
         $this->replyBody = trim($this->replyBody);
         $this->validate();
 
@@ -69,7 +76,7 @@ class ForumShow extends Component
 
     public function editReply(int $replyId): void
     {
-        $reply = ForumReply::findOrFail($replyId);
+        $reply = $this->topic->replies()->findOrFail($replyId);
         abort_unless($reply->author_id === auth()->id(), 403);
 
         $this->editingReplyId = $replyId;
@@ -88,7 +95,11 @@ class ForumShow extends Component
      */
     public function updateReply(): void
     {
-        $reply = ForumReply::findOrFail($this->editingReplyId);
+        if ($this->tooManyWrites('forum')) {
+            return;
+        }
+
+        $reply = $this->topic->replies()->findOrFail($this->editingReplyId);
         abort_unless($reply->author_id === auth()->id(), 403);
 
         $this->editingReplyBody = trim($this->editingReplyBody);
@@ -101,7 +112,7 @@ class ForumShow extends Component
 
     public function deleteReply(int $replyId): void
     {
-        $reply = ForumReply::findOrFail($replyId);
+        $reply = $this->topic->replies()->findOrFail($replyId);
         abort_unless($reply->author_id === auth()->id() || $this->canModerate(), 403);
 
         $reply->delete();

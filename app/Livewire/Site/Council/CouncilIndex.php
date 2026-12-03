@@ -50,6 +50,7 @@ class CouncilIndex extends Component
             CouncilProcess::published()
                 ->when($this->search !== '', fn (Builder $query) => $query->search($this->search))
                 ->orderByDesc('sei_number')
+                ->orderByDesc('id')
         );
     }
 

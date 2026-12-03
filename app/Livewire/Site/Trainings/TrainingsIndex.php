@@ -5,6 +5,7 @@ namespace App\Livewire\Site\Trainings;
 use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Training;
 use App\Models\TrainingCategory;
+use App\Services\LikeSearch;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -55,10 +56,7 @@ class TrainingsIndex extends Component
         $query = Training::with('category')->where('is_published', true);
 
         if ($this->search !== '') {
-            $query->where(function ($q) {
-                $q->where('title', 'like', '%'.$this->search.'%')
-                    ->orWhere('description', 'like', '%'.$this->search.'%');
-            });
+            LikeSearch::apply($query, ['title', 'description'], $this->search);
         }
 
         if ($this->categoryId !== '') {
