@@ -12,11 +12,14 @@ use App\Services\ActivityLogger;
 use App\Services\StoredFiles;
 use App\Services\UploadRules;
 use Closure;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -52,6 +55,9 @@ class MediaLibraryIndex extends Component
     use WithFileUploads, WithPagination;
 
     private const PER_PAGE = 9;
+
+    /** Quanto tempo o tamanho de um arquivo existente fica em cache (a lista confere cada arquivo no disco). */
+    private const FILE_SIZE_CACHE_SECONDS = 120;
 
     /**
      * Extensões aceitas no upload direto (imagens e documentos de escritório),
@@ -171,10 +177,48 @@ class MediaLibraryIndex extends Component
     /**
      * Chave única de seleção de um item (não tem "id" próprio — é
      * montado a partir do dono real do arquivo): "ownerType:ownerId:fieldIndex".
+     * Um artigo com várias categorias aparece uma vez em cada pasta, todas com
+     * o mesmo arquivo: a pasta entra no fim da chave ("article:7::Mural"), senão
+     * marcar uma linha marcaria todas e os totais sairiam duplicados.
      */
     public static function selectionKey(array $item): string
     {
-        return "{$item['ownerType']}:{$item['ownerId']}:{$item['fieldIndex']}";
+        $key = "{$item['ownerType']}:{$item['ownerId']}:{$item['fieldIndex']}";
+
+        return $item['ownerType'] === 'article' ? "{$key}:{$item['source']}" : $key;
+    }
+
+    /**
+     * Os arquivos reais que uma seleção alcança, sem repetição: as linhas de um
+     * mesmo artigo em pastas diferentes apontam para a mesma imagem e só podem
+     * ser excluídas uma vez. Cada alvo é [ownerType, ownerId, fieldIndex].
+     *
+     * @param  array<int, string>  $selected
+     * @return array<string, array{0: string, 1: int, 2: ?int}>
+     */
+    public static function selectionTargets(array $selected): array
+    {
+        $targets = [];
+
+        foreach ($selected as $key) {
+            [$ownerType, $ownerId, $fieldIndex] = array_pad(explode(':', (string) $key, 4), 3, '');
+            $fieldIndex = $fieldIndex !== '' ? (int) $fieldIndex : null;
+
+            $targets["{$ownerType}:{$ownerId}:{$fieldIndex}"] ??= [$ownerType, (int) $ownerId, $fieldIndex];
+        }
+
+        return $targets;
+    }
+
+    /**
+     * Pastas que aceitam envio direto (todas as subpastas reais, sem repetir
+     * "Eventos", que está nas duas pastas-raiz).
+     *
+     * @return list<string>
+     */
+    public static function uploadSources(): array
+    {
+        return array_values(array_unique(array_merge(...array_values(self::FOLDER_SOURCES))));
     }
 
     public function toggleSelectAllOnPage(): void
@@ -199,20 +243,44 @@ class MediaLibraryIndex extends Component
         $this->selected = [];
     }
 
+    /**
+     * Exclui os arquivos selecionados, cada um uma vez (ver selectionTargets()).
+     * Um item que outro admin já excluiu desde que a lista foi aberta não dá
+     * 404 no meio da seleção: é pulado e o aviso diz quantos já não existiam.
+     */
     public function bulkDelete(): void
     {
-        $count = count($this->selected);
+        $deleted = 0;
+        $missing = 0;
 
         $this->suppressToast = true;
 
-        foreach ($this->selected as $key) {
-            [$ownerType, $ownerId, $fieldIndex] = array_pad(explode(':', $key), 3, '');
-            $this->deleteItem($ownerType, (int) $ownerId, $fieldIndex !== '' ? (int) $fieldIndex : null);
+        try {
+            foreach (self::selectionTargets($this->selected) as [$ownerType, $ownerId, $fieldIndex]) {
+                if (! isset(self::PERMISSIONS[$ownerType])) {
+                    continue;
+                }
+
+                try {
+                    $this->deleteItem($ownerType, $ownerId, $fieldIndex);
+                    $deleted++;
+                } catch (ModelNotFoundException) {
+                    $missing++;
+                }
+            }
+        } finally {
+            $this->suppressToast = false;
         }
 
-        $this->suppressToast = false;
         $this->selected = [];
-        $this->dispatch('toast', title: 'Mídia', message: "{$count} arquivo(s) excluído(s) com sucesso.", variant: 'danger');
+
+        $message = "{$deleted} arquivo(s) excluído(s) com sucesso.";
+
+        if ($missing > 0) {
+            $message .= " {$missing} já tinha(m) sido excluído(s) por outra pessoa.";
+        }
+
+        $this->dispatch('toast', title: 'Mídia', message: $message, variant: $deleted > 0 ? 'danger' : 'warning');
     }
 
     /**
@@ -247,6 +315,19 @@ class MediaLibraryIndex extends Component
             return;
         }
 
+        // "source" é uma propriedade pública, editável pelo navegador, e vai
+        // direto para a coluna do registro: só as pastas que a tela oferece valem.
+        try {
+            $this->validate(
+                ['source' => ['required', 'string', 'max:100', Rule::in(self::uploadSources())]],
+                attributes: ['source' => 'pasta'],
+            );
+        } catch (ValidationException $exception) {
+            $this->newMediaFiles = [];
+
+            throw $exception;
+        }
+
         $count = 0;
 
         foreach ($this->newMediaFiles as $file) {
@@ -272,7 +353,7 @@ class MediaLibraryIndex extends Component
 
         $media = Media::findOrFail($mediaId);
         $media->delete();
-        StoredFiles::deleteIfUnreferenced($media->path);
+        $this->removeFile($media->path);
 
         $this->maybeDispatchDeleteToast('Arquivo excluído com sucesso.');
     }
@@ -419,7 +500,7 @@ class MediaLibraryIndex extends Component
             $album->update(['cover_image_path' => $album->photos()->first()?->image_path]);
         }
 
-        StoredFiles::deleteIfUnreferenced($photo->image_path);
+        $this->removeFile($photo->image_path);
 
         $this->maybeDispatchDeleteToast('Foto excluída com sucesso.');
     }
@@ -431,7 +512,7 @@ class MediaLibraryIndex extends Component
         $document = Document::findOrFail($documentId);
         $document->delete();
         ActivityLogger::deleted($document);
-        StoredFiles::deleteIfUnreferenced($document->file_path);
+        $this->removeFile($document->file_path);
 
         $this->maybeDispatchDeleteToast('Documento excluído com sucesso.');
     }
@@ -449,7 +530,7 @@ class MediaLibraryIndex extends Component
         $path = $event->{$column};
 
         $event->update([$column => null]);
-        StoredFiles::deleteIfUnreferenced($path);
+        $this->removeFile($path);
 
         $this->maybeDispatchDeleteToast('Arquivo excluído com sucesso.');
     }
@@ -465,7 +546,7 @@ class MediaLibraryIndex extends Component
         $path = $article->featured_image;
 
         $article->update(['featured_image' => null]);
-        StoredFiles::deleteIfUnreferenced($path);
+        $this->removeFile($path);
 
         $this->maybeDispatchDeleteToast('Imagem excluída com sucesso.');
     }
@@ -483,9 +564,54 @@ class MediaLibraryIndex extends Component
         $banner = BirthdayBanner::findOrFail($bannerId);
         $banner->delete();
         ActivityLogger::deleted($banner);
-        StoredFiles::deleteIfUnreferenced($banner->image_path);
+        $this->removeFile($banner->image_path);
 
         $this->maybeDispatchDeleteToast('Banner excluído com sucesso.');
+    }
+
+    /**
+     * Tira o arquivo do disco, se nenhum outro registro o usa (StoredFiles), e
+     * esquece o tamanho guardado dele em cache (ver fileSize()).
+     */
+    private function removeFile(?string $path): void
+    {
+        StoredFiles::deleteIfUnreferenced($path);
+
+        if ($path !== null) {
+            Cache::forget(self::fileSizeCacheKey($path));
+        }
+    }
+
+    private static function fileSizeCacheKey(string $path): string
+    {
+        return 'media-library:size:'.md5($path);
+    }
+
+    /**
+     * Tamanho do arquivo no disco público, ou null se ele não existe. A lista
+     * confere todos os arquivos (existência + tamanho = I/O por arquivo) a cada
+     * atualização da tela, então o tamanho de um arquivo que existe fica em cache
+     * por pouco tempo, e a exclusão feita aqui o esquece (removeFile()). Arquivo
+     * ausente nunca vai para o cache: um upload novo aparece na hora.
+     */
+    private function fileSize(string $path): ?int
+    {
+        $key = self::fileSizeCacheKey($path);
+
+        if (($size = Cache::get($key)) !== null) {
+            return $size;
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->fileExists($path)) {
+            return null;
+        }
+
+        $size = $disk->size($path);
+        Cache::put($key, $size, self::FILE_SIZE_CACHE_SECONDS);
+
+        return $size;
     }
 
     private function maybeDispatchDeleteToast(string $message): void
@@ -582,7 +708,9 @@ class MediaLibraryIndex extends Component
      */
     private function item(string $name, ?string $path, string $source, Carbon $date, ?string $ownerType = null, ?int $ownerId = null, ?int $fieldIndex = null): ?array
     {
-        if ($path === null || ! Storage::disk('public')->fileExists($path)) {
+        $size = $path === null ? null : $this->fileSize($path);
+
+        if ($size === null) {
             return null;
         }
 
@@ -594,7 +722,7 @@ class MediaLibraryIndex extends Component
             'name' => $name,
             'url' => Storage::url($path),
             'path' => $path,
-            'size' => Storage::disk('public')->size($path),
+            'size' => $size,
             'source' => $source,
             'type' => $isImage ? 'image' : 'document',
             'date' => $date,
@@ -693,7 +821,7 @@ class MediaLibraryIndex extends Component
      */
     public static function bulkDeleteConfirmation(array $selected): string
     {
-        $message = 'Confirma a exclusão de '.count($selected).' arquivo(s) selecionado(s)?';
+        $message = 'Confirma a exclusão de '.count(self::selectionTargets($selected)).' arquivo(s) selecionado(s)?';
 
         if (collect($selected)->contains(fn (string $key) => str_starts_with($key, 'birthday-banner:'))) {
             $message .= ' Os banners de aniversariantes selecionados serão excluídos por completo.';

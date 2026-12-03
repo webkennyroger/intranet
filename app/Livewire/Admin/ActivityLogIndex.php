@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\ActivityLogExportService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -180,7 +180,8 @@ class ActivityLogIndex extends Component
     {
         abort_unless(auth()->user()->can('activity-log.view'), 403);
 
-        $bytes = app(ActivityLogExportService::class)->toXlsx($this->exportableLogs());
+        $service = app(ActivityLogExportService::class);
+        $bytes = $service->toXlsx($this->exportableLogs($service->xlsxLimit));
 
         return $this->downloadOf($bytes, 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
@@ -189,7 +190,8 @@ class ActivityLogIndex extends Component
     {
         abort_unless(auth()->user()->can('activity-log.view'), 403);
 
-        $bytes = app(ActivityLogExportService::class)->toPdf($this->exportableLogs());
+        $service = app(ActivityLogExportService::class);
+        $bytes = $service->toPdf($this->exportableLogs($service->pdfLimit));
 
         return $this->downloadOf($bytes, 'pdf', 'application/pdf');
     }
@@ -204,11 +206,23 @@ class ActivityLogIndex extends Component
     }
 
     /**
-     * @return Collection<int, ActivityLog>
+     * Os registros da exportação, lidos aos poucos (500 por consulta) e só até
+     * o teto do formato: um histórico grande nunca vai inteiro para a memória.
+     * Passando do teto, vão os mais recentes e um aviso diz que o arquivo foi
+     * limitado (o download segue normalmente).
+     *
+     * @return LazyCollection<int, ActivityLog>
      */
-    private function exportableLogs(): Collection
+    private function exportableLogs(int $limit): LazyCollection
     {
-        return $this->listedQuery()->with('user')->get();
+        $query = $this->listedQuery();
+        $total = (clone $query)->count();
+
+        if ($total > $limit) {
+            $this->dispatch('toast', title: 'Histórico de Atividades', message: 'A exportação foi limitada aos '.number_format($limit, 0, ',', '.').' registros mais recentes (o filtro atual tem '.number_format($total, 0, ',', '.').'). Use os filtros para exportar o restante.', variant: 'warning');
+        }
+
+        return $query->with('user')->lazy(500)->take($limit);
     }
 
     /**

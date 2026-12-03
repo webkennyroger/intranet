@@ -152,8 +152,20 @@ class UserIndex extends Component
 
         abort_unless($user->canBeManagedBy(auth()->user()), 403);
 
-        if (User::where('email', $user->email)->orWhere('username', $user->username)->exists()) {
-            $this->addError('restore', "Não é possível restaurar {$user->name}: o e-mail ou o nome de usuário já pertence a outro usuário ativo.");
+        // O e-mail é comparado sem diferenciar maiúsculas (o login institucional
+        // grava em minúsculas, então "Ana@x.gov" excluída colidiria com "ana@x.gov"
+        // ativa), e o identificador do Keycloak também conta: o índice único dele,
+        // parcial, estouraria (erro 500) ao restaurar uma conta cujo "keycloak_id"
+        // já está em uso por outra conta ativa.
+        $conflict = User::query()
+            ->where(fn ($query) => $query
+                ->whereRaw('LOWER(email) = ?', [mb_strtolower($user->email)])
+                ->orWhere('username', $user->username)
+                ->when($user->keycloak_id !== null, fn ($query) => $query->orWhere('keycloak_id', $user->keycloak_id)))
+            ->exists();
+
+        if ($conflict) {
+            $this->addError('restore', "Não é possível restaurar {$user->name}: o e-mail, o nome de usuário ou a conta do login institucional já pertence a outro usuário ativo.");
 
             return;
         }
@@ -320,13 +332,20 @@ class UserIndex extends Component
                 ->orWhere('email', 'like', "%{$this->search}%")))
             ->orderBy('name');
 
-        $users = $this->paginateClamped($usersQuery);
+        return $this->paginateClamped($usersQuery);
+    }
 
-        foreach ($users as $user) {
+    /**
+     * Preenche o papel mostrado no select de cada usuário da página (o select
+     * é ligado a roleChoice). Fica aqui, no render, e não dentro do #[Computed]
+     * users(): uma propriedade calculada não deve alterar o estado do componente.
+     * O ??= mantém a escolha já feita no navegador, ainda não aplicada.
+     */
+    private function fillRoleChoices(): void
+    {
+        foreach ($this->users as $user) {
             $this->roleChoice[$user->id] ??= $user->getRoleNames()->first();
         }
-
-        return $users;
     }
 
     #[Computed]
@@ -343,6 +362,8 @@ class UserIndex extends Component
 
     public function render()
     {
+        $this->fillRoleChoices();
+
         return view('livewire.admin.users.user-index', [
             'editingUser' => $this->editingUserId ? User::find($this->editingUserId) : null,
         ])->layout('layouts.admin', ['title' => 'Usuários']);

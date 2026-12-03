@@ -21,6 +21,9 @@ class ActivityLogger
 
     private const DATETIME_FORMAT = 'Y-m-d H:i:s';
 
+    /** Máximo de caracteres de cada valor (antigo ou novo) gravado em `changes`. */
+    private const MAX_VALUE_LENGTH = 500;
+
     public static function log(string $action, string $description, ?object $subject = null, ?array $changes = null): ActivityLog
     {
         return ActivityLog::create([
@@ -43,7 +46,33 @@ class ActivityLogger
      */
     public static function updated(object $subject, array $changes, ?string $description = null): ActivityLog
     {
-        return self::log('updated', $description ?? self::defaultDescription($subject, 'atualizado(a)'), $subject, $changes);
+        return self::log('updated', $description ?? self::defaultDescription($subject, 'atualizado(a)'), $subject, self::truncateLongValues($changes));
+    }
+
+    /**
+     * Texto longo (o corpo HTML de um artigo, por exemplo) gravado inteiro, o
+     * antigo e o novo, a cada edição incharia a tabela do histórico. Aqui cada
+     * texto passa a ter no máximo MAX_VALUE_LENGTH caracteres, seguidos do
+     * tamanho original: a edição continua aparecendo no histórico, e uma
+     * mudança depois do trecho guardado ainda se nota pela diferença de tamanho.
+     * O campo que não é texto (data, número, lista) passa como veio.
+     *
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    public static function truncateLongValues(array $changes): array
+    {
+        $truncate = fn (mixed $value): mixed => is_string($value) && mb_strlen($value) > self::MAX_VALUE_LENGTH
+            ? mb_substr($value, 0, self::MAX_VALUE_LENGTH).'… [texto cortado: '.number_format(mb_strlen($value), 0, ',', '.').' caracteres no total]'
+            : $value;
+
+        foreach ($changes as $field => $change) {
+            $changes[$field] = is_array($change) && array_key_exists('old', $change) && array_key_exists('new', $change)
+                ? ['old' => $truncate($change['old']), 'new' => $truncate($change['new'])] + $change
+                : $truncate($change);
+        }
+
+        return $changes;
     }
 
     public static function activated(object $subject, ?string $description = null): ActivityLog

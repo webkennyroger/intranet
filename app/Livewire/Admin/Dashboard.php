@@ -8,7 +8,9 @@ use App\Models\Article;
 use App\Models\Comment;
 use App\Models\ServiceLink;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -88,6 +90,63 @@ class Dashboard extends Component
             ->whereIn('user_id', User::query()->select('id'));
     }
 
+    /**
+     * Visualizações por mês (soma de "views_count" dos artigos pela data de
+     * publicação, publicados ou não, como sempre), numa só consulta agrupada
+     * por mês: antes eram 12 somas, uma por mês. O intervalo vai do dia 1 do
+     * primeiro mês até o dia 1 do mês seguinte ao último (fim exclusivo), e as
+     * datas ficam gravadas como texto "AAAA-MM-DD HH:MM:SS" no fuso do app, então
+     * o mês é lido direto do texto.
+     *
+     * @param  Collection<int, array{label: string, year: int, month: int}>  $months
+     * @return array<int, int>
+     */
+    private function monthlyViews(Collection $months): array
+    {
+        $totals = Article::query()
+            ->where('published_at', '>=', $this->monthsStart($months))
+            ->where('published_at', '<', $this->monthsEnd($months))
+            ->selectRaw("strftime('%Y-%m', published_at) as month_key, SUM(views_count) as total")
+            ->groupBy('month_key')
+            ->pluck('total', 'month_key');
+
+        return $months->map(fn (array $m) => (int) ($totals[$this->monthKey($m)] ?? 0))->all();
+    }
+
+    /**
+     * Curtidas por mês (mesmos filtros de articleLikes()), numa só consulta
+     * agrupada — ver monthlyViews().
+     *
+     * @param  Collection<int, array{label: string, year: int, month: int}>  $months
+     * @return array<int, int>
+     */
+    private function monthlyLikes(Collection $months): array
+    {
+        $totals = $this->articleLikes()
+            ->where('created_at', '>=', $this->monthsStart($months))
+            ->where('created_at', '<', $this->monthsEnd($months))
+            ->selectRaw("strftime('%Y-%m', created_at) as month_key, COUNT(*) as total")
+            ->groupBy('month_key')
+            ->pluck('total', 'month_key');
+
+        return $months->map(fn (array $m) => (int) ($totals[$this->monthKey($m)] ?? 0))->all();
+    }
+
+    private function monthKey(array $month): string
+    {
+        return sprintf('%04d-%02d', $month['year'], $month['month']);
+    }
+
+    private function monthsStart(Collection $months): string
+    {
+        return CarbonImmutable::create($months->first()['year'], $months->first()['month'], 1)->startOfDay()->format('Y-m-d H:i:s');
+    }
+
+    private function monthsEnd(Collection $months): string
+    {
+        return CarbonImmutable::create($months->last()['year'], $months->last()['month'], 1)->addMonth()->startOfDay()->format('Y-m-d H:i:s');
+    }
+
     public function render()
     {
         $user = auth()->user();
@@ -118,12 +177,8 @@ class Dashboard extends Component
             'recentComments' => $canViewContent ? Comment::with(['author', 'article'])->latest()->take(10)->get() : collect(),
 
             'newsMonthLabels' => $newsMonthLabels->pluck('label')->all(),
-            'newsViewsByMonth' => $canViewContent
-                ? $newsMonthLabels->map(fn ($m) => (int) Article::whereYear('published_at', $m['year'])->whereMonth('published_at', $m['month'])->sum('views_count'))->all()
-                : [],
-            'newsLikesByMonth' => $canViewContent
-                ? $newsMonthLabels->map(fn ($m) => $this->articleLikes()->whereYear('created_at', $m['year'])->whereMonth('created_at', $m['month'])->count())->all()
-                : [],
+            'newsViewsByMonth' => $canViewContent ? $this->monthlyViews($newsMonthLabels) : [],
+            'newsLikesByMonth' => $canViewContent ? $this->monthlyLikes($newsMonthLabels) : [],
             'newsRange' => $this->newsRange,
 
             'totalUsers' => $canViewUsers ? User::count() : 0,
