@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Ícones (fa-solid, fa-regular, fa-brands) servidos pelo próprio site: sem depender de CDN. */
+@import '@fortawesome/fontawesome-free/css/all.min.css';
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:where(.dark, .dark *));

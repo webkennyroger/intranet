@@ -23,7 +23,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Administração' }} — Intranet DPEMT</title>
     <x-layout.theme-init />
-    <x-layout.icon-font />
     @php
         $appearance = \App\Models\SiteSetting::current();
         $darkSurface = \App\Models\SiteSetting::darkBgFor($appearance->primary_color);

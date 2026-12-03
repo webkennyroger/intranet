@@ -23,7 +23,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $pageTitle ? $pageTitle.' — ' : '' }}Intranet DPEMT</title>
     <x-layout.theme-init />
-    <x-layout.icon-font />
     <!-- Variáveis CSS da marca (cores do site) -->
     @php
         $brand = \App\Models\SiteSetting::current();

@@ -280,7 +280,7 @@ Para agendar, no `crontab -e` do usuário que usa o Docker (todo dia às 02:30; 
 - **Uploads:** vão para o disco `public` (`storage/app/public`, servido em `/storage`). O Nginx da imagem bloqueia a execução de `.php` nesse caminho, envia `X-Content-Type-Options: nosniff` e `Content-Security-Policy: sandbox`, e força o download de HTML/SVG/XML. O Livewire aceita até 64 MB por arquivo; a requisição pode ter até 210 MB e 50 arquivos (`docker/php.ini` e `docker/nginx.conf`). Documentos e anexos só aceitam as extensões de cada módulo, conferidas também pelo conteúdo real; todo arquivo enviado fica acessível por URL direta a qualquer pessoa com o link.
 - **HTML e links:** o corpo dos artigos passa pelo `HtmlSanitizer` ao ser exibido (sem scripts, manipuladores de evento nem CSS perigoso), e links de eventos, documentos, serviços e capacitações só viram `href` quando são `http` ou `https`.
 - **Papéis e privilégios:** só um Super Administrador atribui esse papel ou mexe em uma conta que o tenha. Quem tem `users.update` ainda pode atribuir qualquer papel personalizado, e `roles.manage` permite editar a matriz do próprio papel; conceda essas permissões com critério.
-- **Dependência externa:** os ícones FontAwesome são carregados do CDN `cdnjs.cloudflare.com`; sem acesso à internet, a interface perde os ícones.
+- **Ícones:** o FontAwesome vem do pacote npm `@fortawesome/fontawesome-free` e é compilado junto com o CSS (`npm run build`); o site não depende de nenhum CDN.
 - **Papel Super Administrador:** a matriz de permissões dele é travada para ninguém se trancar fora do painel.
 
 ## Convenções do projeto

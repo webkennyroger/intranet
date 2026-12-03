@@ -1,7 +1,7 @@
 <?php
 
 // Achados de auditoria do front-end: rótulos ligados aos campos, tema escuro
-// antes da primeira pintura, SRI do FontAwesome, modais (Esc/foco/rótulo),
+// antes da primeira pintura, FontAwesome local, modais (Esc/foco/rótulo),
 // sessão expirada, contraste, um único <h1>, lightbox acessível e demais
 // ajustes de acessibilidade dos layouts. O que depende de um navegador de
 // verdade (foco, Esc, inert em ação) fica de fora: aqui só a marcação que o
@@ -91,20 +91,18 @@ test('the error pages carry their own dark palette so the dark theme is readable
         ->assertSee('--bg-base: #0e0e11', false);
 });
 
-// --- 3. FontAwesome com SRI ----------------------------------------------------
+// --- 3. FontAwesome servido pelo próprio site ----------------------------------
 
-test('the FontAwesome stylesheet is loaded with subresource integrity', function () {
-    $hash = 'sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==';
-
+test('the icon font is bundled with the site instead of loaded from a CDN', function () {
     $site = $this->actingAs(User::factory()->create())->get(route('inicio'))->getContent();
     actingAsRole('Administrador');
     $admin = $this->get(route('dashboard'))->getContent();
 
     foreach ([$site, $admin] as $html) {
-        expect($html)->toContain('integrity="'.$hash.'"')
-            ->toContain('crossorigin="anonymous"')
-            ->toContain('referrerpolicy="no-referrer"');
+        expect($html)->not->toContain('cdnjs.cloudflare.com')->not->toContain('font-awesome/6');
     }
+
+    expect(file_get_contents(resource_path('css/app.css')))->toContain('@fortawesome/fontawesome-free/css/all.min.css');
 });
 
 // --- 4. modal de papéis --------------------------------------------------------
