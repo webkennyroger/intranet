@@ -63,6 +63,19 @@ lint:pint:
     - composer install --no-interaction --no-progress --prefer-dist --no-scripts --ignore-platform-reqs
     - vendor/bin/pint --test
 
+# Análise estática (Larastan, nível 5). O baseline (phpstan-baseline.neon) guarda os achados que já
+# existiam: o job só falha com problemas novos. Precisa subir o app, então instala tudo e gera .env.
+lint:phpstan:
+  extends: .php
+  stage: lint
+  variables:
+    PHP_EXTENSIONS: "gd zip sockets"
+  script:
+    - composer install --no-interaction --no-progress --prefer-dist
+    - cp .env.example .env
+    - php artisan key:generate
+    - composer analyse
+
 # Auditoria de dependências PHP: consulta as vulnerabilidades conhecidas dos pacotes do
 # composer.lock (não instala nada). Falha o pipeline se achar alguma.
 audit:composer:

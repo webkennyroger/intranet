@@ -1,0 +1,271 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Offset ''type'' on array\{type\: string, label\: string, value\: string, file\: mixed, existingPath\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Livewire/Admin/Articles/ArticleForm.php
+
+		-
+			message: '#^Offset ''value'' on array\{type\: string, label\: string, value\: string, file\: mixed, existingPath\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Livewire/Admin/Articles/ArticleForm.php
+
+		-
+			message: '#^Method App\\Livewire\\Admin\\Events\\EventIndex\:\:listGroups\(\) should return Illuminate\\Support\\Collection\<string, Illuminate\\Support\\Collection\<int, App\\Models\\Event\>\> but returns Illuminate\\Database\\Eloquent\\Collection\<\(int\|string\), Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Event\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Admin/Events/EventIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Admin\\Events\\EventIndex\:\:weekDays\(\) should return Illuminate\\Support\\Collection\<int, array\{date\: Carbon\\Carbon, isToday\: bool, events\: Illuminate\\Support\\Collection\<int, App\\Models\\Event\>\}\> but returns Illuminate\\Support\\Collection\<int, array\{date\: Carbon\\Carbon, isToday\: bool, events\: Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Event\>\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Admin/Events/EventIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Admin\\Events\\EventIndex\:\:yearMonths\(\) should return Illuminate\\Support\\Collection\<int, array\{label\: string, weeks\: Illuminate\\Support\\Collection\}\> but returns Illuminate\\Support\\Collection\<int, array\{label\: string, weeks\: Illuminate\\Support\\Collection\<int, Illuminate\\Support\\Collection\<int, array\>\>\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Admin/Events/EventIndex.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:photos\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Livewire/Admin/MediaLibraryIndex.php
+
+		-
+			message: '#^Match expression does not handle remaining values\: string\|null$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Livewire/Admin/MediaLibraryIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Admin\\MediaLibraryIndex\:\:statsFor\(\) should return Illuminate\\Support\\Collection\<int, array\{source\: string, count\: int, size\: int\}\> but returns Illuminate\\Support\\Collection\<int, array\{source\: string, count\: int, size\: mixed\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Admin/MediaLibraryIndex.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>title" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Livewire/Admin/MediaLibraryIndex.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\BelongsToMany\:\:onlyTrashed\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Livewire/Admin/Roles/RoleIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Site\\Home\\HomeIndex\:\:galleryItems\(\) should return Illuminate\\Support\\Collection\<int, array\> but returns Illuminate\\Support\\Collection\<int, array\{type\: string, id\: int, title\: mixed, description\: mixed, cover\: string\|null, url\: null, embedUrl\: string, href\: string, \.\.\.\}\|array\{type\: string, id\: int, title\: mixed, description\: mixed, cover\: string\|null, url\: string, embedUrl\: null, countLabel\: string, \.\.\.\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Site/Home/HomeIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,App\\Models\\PhotoAlbum\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Home/HomeIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,App\\Models\\Video\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Home/HomeIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:sortByDesc\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Home/HomeIndex.php
+
+		-
+			message: '#^Parameter \#1 \$source of method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:concat\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Home/HomeIndex.php
+
+		-
+			message: '#^Parameter \#1 \$value of function collect contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Home/HomeIndex.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>color" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Livewire/Site/Home/HomeIndex.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:withLikeState\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Livewire/Site/Mural/ArticlesByTag.php
+
+		-
+			message: '#^Parameter \#1 \$likeable of method App\\Livewire\\Site\\Mural\\ArticlesByTag\:\:toggleLikeFor\(\) expects App\\Models\\Article\|App\\Models\\PhotoAlbum\|App\\Models\\Video, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Livewire/Site/Mural/ArticlesByTag.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:withLikeState\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Livewire/Site/Mural/MuralIndex.php
+
+		-
+			message: '#^Parameter \#1 \$likeable of method App\\Livewire\\Site\\Mural\\MuralIndex\:\:toggleLikeFor\(\) expects App\\Models\\Article\|App\\Models\\PhotoAlbum\|App\\Models\\Video, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Livewire/Site/Mural/MuralIndex.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:withLikeState\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Livewire/Site/Noticias/NoticiasIndex.php
+
+		-
+			message: '#^Parameter \#1 \$likeable of method App\\Livewire\\Site\\Noticias\\NoticiasIndex\:\:toggleLikeFor\(\) expects App\\Models\\Article\|App\\Models\\PhotoAlbum\|App\\Models\\Video, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Livewire/Site/Noticias/NoticiasIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Site\\Search\\SearchIndex\:\:articles\(\) should return Illuminate\\Support\\Collection\<int, array\{id\: int, title\: string, snippet\: string\|null, meta\: string, url\: string\}\> but returns Illuminate\\Support\\Collection\<int, array\{id\: int, title\: mixed, snippet\: string\|null, meta\: mixed, url\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Site\\Search\\SearchIndex\:\:documents\(\) should return Illuminate\\Support\\Collection\<int, array\{id\: int, title\: string, snippet\: string\|null, meta\: string, url\: string\}\> but returns Illuminate\\Support\\Collection\<int, array\{id\: int, title\: mixed, snippet\: string\|null, meta\: string, url\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Site\\Search\\SearchIndex\:\:events\(\) should return Illuminate\\Support\\Collection\<int, array\{id\: int, title\: string, snippet\: string\|null, meta\: string, url\: string\}\> but returns Illuminate\\Support\\Collection\<int, array\{id\: int, title\: mixed, snippet\: string\|null, meta\: string, url\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Site\\Search\\SearchIndex\:\:forumTopics\(\) should return Illuminate\\Support\\Collection\<int, array\{id\: int, title\: string, snippet\: string\|null, meta\: string, url\: string\}\> but returns Illuminate\\Support\\Collection\<int, array\{id\: int, title\: mixed, snippet\: string\|null, meta\: string, url\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Method App\\Livewire\\Site\\Search\\SearchIndex\:\:trainings\(\) should return Illuminate\\Support\\Collection\<int, array\{id\: int, title\: string, snippet\: string\|null, meta\: string, url\: string\}\> but returns Illuminate\\Support\\Collection\<int, array\{id\: int, title\: mixed, snippet\: string\|null, meta\: string, url\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Article\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Document\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Event\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\ForumTopic\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Training\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Livewire/Site/Search/SearchIndex.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\:\:withLikeState\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Livewire/Site/Sos/SosIndex.php
+
+		-
+			message: '#^Parameter \#1 \$likeable of method App\\Livewire\\Site\\Sos\\SosIndex\:\:toggleLikeFor\(\) expects App\\Models\\Article\|App\\Models\\PhotoAlbum\|App\\Models\\Video, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Livewire/Site/Sos/SosIndex.php
+
+		-
+			message: '#^PHPDoc tag @return with type array\<string, array\<string, mixed\>\> is incompatible with native type Illuminate\\Database\\Eloquent\\Casts\\Attribute\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/ActivityLog.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:published\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Models/Article.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>color" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Models/Event.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\SiteSetting\:\:darken\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 3
+			path: app/Models/SiteSetting.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\SiteSetting\:\:fromHsl\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 1
+			path: app/Models/SiteSetting.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\SiteSetting\:\:hueMatchedDark\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 4
+			path: app/Models/SiteSetting.php
+
+		-
+			message: '#^Unsafe call to private method App\\Models\\SiteSetting\:\:toHsl\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 1
+			path: app/Models/SiteSetting.php
+
+		-
+			message: '#^Called ''Model\:\:make\(\)'' which performs unnecessary work, use ''new Model\(\)''\.$#'
+			identifier: larastan.noModelMake
+			count: 1
+			path: app/Services/ActivityLogger.php
+
+		-
+			message: '#^Method Symfony\\Component\\HtmlSanitizer\\Visitor\\AttributeSanitizer\\AttributeSanitizerInterface@anonymous/Services/HtmlSanitizer\.php\:152\:\:getSupportedAttributes\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Services/HtmlSanitizer.php

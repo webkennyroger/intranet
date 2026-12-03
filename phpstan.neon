@@ -1,0 +1,17 @@
+# Análise estática do código da aplicação (Larastan). Nível 5, com um baseline dos achados que já
+# existiam quando a ferramenta entrou: o CI só falha com problemas NOVOS. Para reduzir o baseline,
+# corrija os itens e rode `composer analyse:baseline` (reescreve phpstan-baseline.neon).
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    paths:
+        - app
+    level: 5
+    ignoreErrors:
+        # As colunas dos models vêm de um schema dump em SQLite (database/schema), formato que o
+        # Larastan não lê; sem ele, todo "$model->coluna" seria acusado como propriedade indefinida.
+        -
+            identifier: property.notFound
+            reportUnmatched: false
