@@ -61,6 +61,10 @@ lint:pint:
 test:feature:
   extends: .php
   stage: test
+  variables:
+    # O "composer install" completo (com as dependências de desenvolvimento) exige ext-sockets,
+    # por causa do pest-plugin-browser; a imagem oficial do PHP não a traz.
+    PHP_EXTENSIONS: "gd zip sockets"
   script:
     - composer install --no-interaction --no-progress --prefer-dist
     - cp .env.example .env
