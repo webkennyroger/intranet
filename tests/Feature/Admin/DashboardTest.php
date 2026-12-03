@@ -12,6 +12,10 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 // Alguns testes trocam o idioma do Carbon para provar que o Painel não depende dele.
 afterEach(fn () => Carbon::setLocale('pt_BR'));
 

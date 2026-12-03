@@ -477,6 +477,8 @@ test('goes back to the last page after deleting the only user on it', function (
         ->assertSet('paginators.page', 1)
         ->assertSee('Paginacao 10')
         ->assertDontSee('Paginacao 11');
+
+    $this->assertSoftDeleted($users->last());
 });
 
 test('the list loads the roles of every user with a fixed number of queries', function () {

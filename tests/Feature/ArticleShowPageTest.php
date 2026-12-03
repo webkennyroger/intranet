@@ -278,6 +278,8 @@ test('deleting a comment shows a toast', function () {
     Livewire::test(ArticleShow::class, ['article' => $article])
         ->call('deleteComment', $comment->id)
         ->assertDispatched('toast', title: 'Comentário', message: 'Comentário excluído com sucesso.', variant: 'danger');
+
+    $this->assertDatabaseMissing('comments', ['id' => $comment->id]);
 });
 
 test('deleting a reply shows a toast', function () {
@@ -290,6 +292,10 @@ test('deleting a reply shows a toast', function () {
     Livewire::test(ArticleShow::class, ['article' => $article])
         ->call('deleteComment', $reply->id)
         ->assertDispatched('toast', title: 'Comentário', message: 'Resposta excluída com sucesso.', variant: 'danger');
+
+    $this->assertDatabaseMissing('comments', ['id' => $reply->id]);
+    // Só a resposta some: o comentário pai continua.
+    $this->assertDatabaseHas('comments', ['id' => $comment->id]);
 });
 
 test('the delete buttons of a comment and of a reply render a valid confirmAction call', function () {

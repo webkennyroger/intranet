@@ -2,6 +2,7 @@
 
 use App\Models\ForumTopic;
 use App\Models\User;
+use Pest\Browser\Execution;
 
 /**
  * Regressão real do bug: os botões de excluir do SITE chamam confirmAction(),
@@ -21,12 +22,16 @@ test('deleting a forum topic on the site asks for confirmation and deletes only 
     // Cancelar fecha o modal e não exclui nada.
     $page->click('text=Excluir tópico');
     $page->assertSee('Confirma a exclusão deste tópico e de todas as respostas?');
-    $page->click('[role="alertdialog"] >> text=Cancelar')->wait(1);
+    $page->click('[role="alertdialog"] >> text=Cancelar');
+    $page->assertMissing('[role="alertdialog"]');
     expect(ForumTopic::find($topic->id))->not->toBeNull();
 
     // Confirmar exclui.
     $page->click('text=Excluir tópico');
-    $page->click('[role="alertdialog"] >> text=Confirmar')->wait(1);
-    expect(ForumTopic::find($topic->id))->toBeNull();
+    $page->click('[role="alertdialog"] >> text=Confirmar');
+    // O banco só muda depois do round-trip do Livewire: repete a checagem até o timeout.
+    Execution::instance()->waitForExpectation(
+        fn () => expect(ForumTopic::find($topic->id))->toBeNull(),
+    );
     $page->assertNoJavascriptErrors();
 });

@@ -366,6 +366,7 @@ test('deleting the only document of the last page shows the previous page instea
     expect($component->instance()->documents)->toHaveCount(10)
         ->and($component->instance()->documents->currentPage())->toBe(1);
     $component->assertSee('Documento 0');
+    $this->assertModelMissing($documents->last());
 });
 
 test('the admin list shows the document without a link as plain text instead of a dead link', function () {

@@ -26,10 +26,10 @@ test('clicking a photo of the site album opens the lightbox on that photo and le
     // Caminho relativo (não route()): ver o comentário em ArticleEditorFeaturesTest.
     $page = visit('/fotos/'.$album->id);
 
-    $page->click('[data-lightbox-items] button >> nth=1')->wait(1);
+    $page->click('[data-lightbox-items] button >> nth=1');
     $page->assertSee('2 / 3');
 
-    $page->click('[title="Próxima"]')->wait(1);
+    $page->click('[title="Próxima"]');
     $page->assertSee('3 / 3');
 
     $page->assertNoJavascriptErrors();

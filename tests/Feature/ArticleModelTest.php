@@ -5,6 +5,10 @@ use App\Models\Category;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 test('an article can be created with the expected fields', function () {
     $category = Category::factory()->create();
     $author = User::factory()->create();

@@ -9,6 +9,10 @@ use App\Models\User;
 use App\Models\Video;
 use Livewire\Livewire;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 test('the documents page only shows published documents', function () {
     $user = User::factory()->create();
     $published = Document::factory()->create(['title' => 'Documento Público', 'is_published' => true]);

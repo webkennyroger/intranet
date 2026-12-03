@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 /*
  * Busca do site (formulário do cabeçalho, rota "search"): procura o termo só
  * nos conteúdos que as páginas do site já mostram ao usuário comum — Mural,

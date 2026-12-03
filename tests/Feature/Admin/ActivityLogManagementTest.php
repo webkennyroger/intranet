@@ -21,6 +21,10 @@ use Carbon\Carbon;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 // Um teste troca o idioma do Carbon para provar que a tela não depende dele.
 afterEach(fn () => Carbon::setLocale('pt_BR'));
 

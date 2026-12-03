@@ -133,6 +133,8 @@ test('creating an album without a title is rejected', function () {
         ->set('title', '')
         ->call('save')
         ->assertHasErrors(['title']);
+
+    $this->assertDatabaseCount('photo_albums', 0);
 });
 
 test('removing a photo from an album deletes it', function () {
@@ -582,12 +584,17 @@ test('removing photos tells the admin how many were removed', function () {
     $second = Photo::factory()->for($album, 'album')->create();
     $third = Photo::factory()->for($album, 'album')->create();
 
-    Livewire::test(PhotoAlbumForm::class, ['album' => $album])
+    $component = Livewire::test(PhotoAlbumForm::class, ['album' => $album])
         ->call('removePhoto', $first->id)
-        ->assertDispatched('toast', title: 'Álbum de Fotos', message: 'Foto removida com sucesso.', variant: 'danger')
+        ->assertDispatched('toast', title: 'Álbum de Fotos', message: 'Foto removida com sucesso.', variant: 'danger');
+    $this->assertDatabaseMissing('photos', ['id' => $first->id]);
+    $this->assertDatabaseCount('photos', 2);
+
+    $component
         ->set('selectedPhotoIds', [$second->id, $third->id])
         ->call('removeSelectedPhotos')
         ->assertDispatched('toast', title: 'Álbum de Fotos', message: '2 fotos removidas com sucesso.', variant: 'danger');
+    $this->assertDatabaseCount('photos', 0);
 });
 
 test('uploading something that is not an accepted image drops it and explains why, instead of breaking the preview', function () {

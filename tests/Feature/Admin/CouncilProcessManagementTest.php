@@ -111,6 +111,8 @@ test('creating a council process without the required fields is rejected', funct
         ->set('seiNumber', '')
         ->call('save')
         ->assertHasErrors(['seiNumber', 'subject', 'assignedTo', 'interestedParty']);
+
+    $this->assertDatabaseCount('council_processes', 0);
 });
 
 test('the validation messages of the form name each field in Portuguese', function () {

@@ -2,6 +2,7 @@
 
 use App\Models\Event;
 use App\Models\EventCategory;
+use Pest\Browser\Execution;
 
 /**
  * Regressão real do arrastar-e-soltar do calendário mensal do admin: o chip
@@ -31,15 +32,18 @@ test('dragging an event to another day of the admin month calendar moves it to t
     $page = visit('/admin/eventos');
 
     // O chip é o único <button> da célula de origem; o alvo é a célula inteira.
-    // O wait(1) espera o round-trip do Livewire (drop -> servidor -> grava).
+    // O reagendamento só chega ao banco depois do round-trip do Livewire (drop ->
+    // servidor -> grava): a checagem abaixo é repetida até o timeout, sem sleep fixo.
     $page->drag(
         '[wire\\:key="month-day-'.$from->format('Y-m-d').'"] button',
         '[wire\\:key="month-day-'.$to->format('Y-m-d').'"]',
-    )->wait(1);
+    );
 
-    $event->refresh();
+    Execution::instance()->waitForExpectation(function () use ($event, $to) {
+        $event->refresh();
 
-    expect($event->starts_at->format('Y-m-d H:i'))->toBe($to->format('Y-m-d').' 14:30')
-        ->and($event->ends_at->format('Y-m-d H:i'))->toBe($to->format('Y-m-d').' 16:00');
+        expect($event->starts_at->format('Y-m-d H:i'))->toBe($to->format('Y-m-d').' 14:30')
+            ->and($event->ends_at->format('Y-m-d H:i'))->toBe($to->format('Y-m-d').' 16:00');
+    });
     $page->assertNoJavaScriptErrors();
 });

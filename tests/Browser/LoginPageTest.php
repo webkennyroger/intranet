@@ -26,7 +26,6 @@ test('the password form starts collapsed under the institutional login, opens on
         ->fill('#email', $user->email)
         ->fill('#password', 'password')
         ->click('#admin-password-form button[type="submit"]')
-        ->wait(2)
         ->assertPathIs('/dashboard')
         ->assertNoJavascriptErrors();
 });
@@ -41,8 +40,7 @@ test('a wrong password keeps the form open and shows the error banner', function
     $page->click('text=Acesso do administrador (e-mail e senha)')
         ->fill('#email', $user->email)
         ->fill('#password', 'senha-errada')
-        ->click('#admin-password-form button[type="submit"]')
-        ->wait(1);
+        ->click('#admin-password-form button[type="submit"]');
 
     $page->assertSee('E-mail ou senha inválidos.')
         ->assertVisible('#email')

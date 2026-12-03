@@ -56,9 +56,9 @@ test('the Últimas Notícias carousel keeps showing a single slide after liking 
 
     $page->assertScript($slides, '2 slides, 1 visível');
 
-    // Espera o round-trip do Livewire (clique -> servidor -> DOM atualizado)
-    // terminar antes de conferir: assertScript lê o DOM na hora.
-    $page->click('section:has-text("Últimas Notícias") article:has-text("Matéria 3") button[aria-label="Curtir matéria"]')->wait(1);
+    // As asserções do Pest Browser (assertScript) refazem a checagem até o
+    // timeout: esperam o round-trip do Livewire (clique -> servidor -> DOM).
+    $page->click('section:has-text("Últimas Notícias") article:has-text("Matéria 3") button[aria-label="Curtir matéria"]');
 
     $page->assertScript($heartIsSolid)
         ->assertScript($slides, '2 slides, 1 visível')

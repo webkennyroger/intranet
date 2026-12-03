@@ -114,6 +114,8 @@ test('creating a role with a duplicate name is rejected', function () {
         ->set('roleName', 'Administrador')
         ->call('saveRole')
         ->assertHasErrors(['roleName']);
+
+    expect(Role::where('name', 'Administrador')->count())->toBe(1);
 });
 
 test('editing a custom role updates its name and description', function () {

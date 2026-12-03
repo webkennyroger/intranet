@@ -5,6 +5,10 @@ use App\Models\BirthdayBanner;
 use App\Models\User;
 use Database\Seeders\AclSeeder;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 test('the birthdays page shows an empty state when no banner is published for the current month', function () {
     $user = User::factory()->create();
 

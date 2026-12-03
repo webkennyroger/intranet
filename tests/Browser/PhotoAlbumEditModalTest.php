@@ -27,11 +27,10 @@ test('clicking Editar loads that album\'s title and photos into the modal, inste
     // os dois títulos ficam "visíveis" o tempo todo de qualquer forma.
     $page = visit('/admin/fotos');
 
-    // Espera o round-trip do Livewire (clique -> servidor -> DOM atualizado)
-    // terminar antes de ler o valor do campo — value() lê o DOM na hora,
-    // sem esperar/repetir como assertSee() faz.
-    $page->click('[wire\\:click="edit('.$first->id.')"]')->wait(1);
-    expect($page->value('[wire\\:model="title"]'))->toBe('Primeiro Álbum');
+    // assertValue refaz a checagem até o timeout (ao contrário de value(), que
+    // lê o DOM na hora): espera o round-trip do Livewire abrir o modal.
+    $page->click('[wire\:click="edit('.$first->id.')"]');
+    $page->assertValue('[wire\:model="title"]', 'Primeiro Álbum');
     $page->assertNoJavascriptErrors();
 });
 

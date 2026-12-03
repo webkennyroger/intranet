@@ -7,6 +7,10 @@ use App\Models\User;
 use Database\Seeders\CategorySeeder;
 use Livewire\Livewire;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 test('the notícias page only shows published articles in the Notícia category', function () {
     $this->seed(CategorySeeder::class);
     $user = User::factory()->create();

@@ -64,6 +64,9 @@ test('creating a category with a duplicate slug is rejected', function () {
         ->set('slug', 'duplicada')
         ->call('save')
         ->assertHasErrors(['slug']);
+
+    $this->assertDatabaseMissing('categories', ['name' => 'Outra']);
+    expect(Category::where('slug', 'duplicada')->count())->toBe(1);
 });
 
 test('editing an existing category updates it and keeps its own slug valid', function () {

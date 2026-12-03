@@ -69,7 +69,9 @@ test('searching filters the forum topics table by author name', function () {
     actingAsRole('Administrador');
     $marina = User::factory()->create(['name' => 'Marina Souza']);
     ForumTopic::factory()->for($marina, 'author')->create(['title' => 'Escala de plantão']);
-    ForumTopic::factory()->create(['title' => 'Outro Assunto']);
+    // Autor com nome fixo: o da factory é sorteado (faker pt_BR) e poderia conter "Marina",
+    // fazendo o tópico "Outro Assunto" aparecer na busca e o teste falhar de vez em quando.
+    ForumTopic::factory()->for(User::factory()->create(['name' => 'Carlos Pereira']), 'author')->create(['title' => 'Outro Assunto']);
 
     Livewire::test(AdminForumIndex::class)
         ->set('search', 'Marina')
@@ -100,6 +102,9 @@ test('bulk deleting topics also deletes their replies and announces how many wer
         ->call('bulkDelete')
         ->assertDispatched('toast', title: 'Fórum', message: '2 tópico(s) excluído(s) com sucesso.', variant: 'danger');
 
+    foreach ($topics as $topic) {
+        $this->assertModelMissing($topic);
+    }
     expect(ForumReply::pluck('id')->all())->toBe([$replyOfAnotherTopic->id]);
 });
 
@@ -178,6 +183,8 @@ test('the moderation list goes back to the last page after the last topic of the
         ->assertSee('Tópico 01')
         ->assertSee('Tópico 10')
         ->assertDontSee('Nenhum tópico criado ainda');
+
+    $this->assertModelMissing($topics->last());
 });
 
 test('the moderation list does not lazy load authors', function () {

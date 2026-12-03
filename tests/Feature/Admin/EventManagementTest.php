@@ -9,6 +9,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 test('an Administrador can view the events management page', function () {
     actingAsRole('Administrador');
 
@@ -198,6 +202,9 @@ test('quickCreate tells the user the event was created', function () {
     Livewire::test(EventIndex::class)
         ->call('quickCreate', $category->id, 'Reunião', '2026-11-10')
         ->assertDispatched('toast', title: 'Evento', message: 'Evento criado com sucesso.', variant: 'success');
+
+    $this->assertDatabaseHas('events', ['title' => 'Reunião', 'event_category_id' => $category->id]);
+    expect(Event::where('title', 'Reunião')->sole()->starts_at->toDateString())->toBe('2026-11-10');
 });
 
 test('a Defensor cannot quickCreate an event', function () {

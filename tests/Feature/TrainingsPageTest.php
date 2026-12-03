@@ -6,6 +6,10 @@ use App\Models\TrainingCategory;
 use App\Models\User;
 use Livewire\Livewire;
 
+// Relógio congelado: os testes comparam mês/dia/hora (ex.: "hoje", "neste mês", "últimos 7 dias"),
+// e rodar na virada do dia/mês/ano os tornaria instáveis.
+beforeEach(fn () => $this->travelTo('2026-06-15 10:00:00'));
+
 test('a guest is redirected to login from the trainings page', function () {
     $this->get(route('trainings.index'))->assertRedirect(route('login'));
 });

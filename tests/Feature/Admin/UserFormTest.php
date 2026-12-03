@@ -62,6 +62,9 @@ test('email must be unique when creating a user', function () {
         ->set('role', 'Administrador')
         ->call('save')
         ->assertHasErrors(['email']);
+
+    $this->assertDatabaseMissing('users', ['username' => 'outro.nome']);
+    expect(User::where('email', 'duplicado@defensoria.am.gov.br')->count())->toBe(1);
 });
 
 test('demoting the sole Super Administrador away from that role is blocked', function () {

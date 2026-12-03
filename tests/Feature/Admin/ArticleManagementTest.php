@@ -39,6 +39,9 @@ test('saving the article form redirects back to the articles index', function ()
         ->set('coverIcon', 'newspaper')
         ->call('save')
         ->assertRedirect(route('admin.articles.index'));
+
+    $article = Article::where('title', 'Artigo Redirecionado')->sole();
+    expect($article->categories->pluck('id')->all())->toBe([$category->id]);
 });
 
 test('a Defensor cannot create or update an article via ArticleForm', function () {
