@@ -217,7 +217,8 @@ test('a video that cannot be embedded shows a notice and a link instead of a bla
 // --- 10. formatHtmlCode --------------------------------------------------------
 
 test('the code formatter parses the article html in an inert document', function () {
-    $js = file_get_contents(resource_path('js/app.js'));
+    // O formatador vive em js/editor/html-code.js desde que o app.js foi dividido em módulos.
+    $js = file_get_contents(resource_path('js/editor/html-code.js'));
 
     expect($js)->toContain("new DOMParser().parseFromString(html, 'text/html')")
         ->not->toContain('container.innerHTML = html');
