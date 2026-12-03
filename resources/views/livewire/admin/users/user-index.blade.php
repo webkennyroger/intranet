@@ -128,6 +128,11 @@
                         </p>
                     @endif
                     <p class="text-xs" style="color: var(--text-muted);">{{ $user->email }}</p>
+                    {{-- Quem entra pela primeira vez pelo login institucional nasce bloqueado e
+                         sem papel: o selo ajuda a achar quem espera liberação (ação "Conceder acesso"). --}}
+                    @unless ($user->isActive())
+                        <x-ui.badge variant="warning" size="xs" class="mt-1">Bloqueado</x-ui.badge>
+                    @endunless
                     @if ($user->trashed())
                         <p class="text-xs" style="color: var(--text-muted);"><i class="fa-solid fa-trash mr-1 opacity-60"></i>Excluído em {{ $user->deleted_at->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm') }}</p>
                     @endif

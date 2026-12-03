@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserStatus;
 use App\Livewire\Admin\Users\UserForm;
 use App\Livewire\Admin\Users\UserIndex;
 use App\Models\User;
@@ -498,4 +499,14 @@ test('the list loads the roles of every user with a fixed number of queries', fu
     $withManyUsers = $countQueries();
 
     expect($withManyUsers)->toBe($withFewUsers);
+});
+
+test('a blocked person, such as a new one waiting for release from the institutional login, is marked in the list', function () {
+    actingAsRole('Super Administrador');
+    User::factory()->create(['name' => 'Pessoa Ativa']);
+    User::factory()->create(['name' => 'Pessoa Aguardando', 'status' => UserStatus::Blocked]);
+
+    $html = Livewire::test(UserIndex::class)->assertSeeInOrder(['Pessoa Aguardando', 'Bloqueado'])->html();
+
+    expect(substr_count($html, 'Bloqueado'))->toBe(1);
 });
