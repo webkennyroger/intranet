@@ -99,6 +99,16 @@ test('the session remembers it came from the institutional login and keeps the i
         ->assertSessionHas(KeycloakController::ID_TOKEN_SESSION_KEY, 'meu-id-token');
 });
 
+test('the institutional login does not issue a remember-me cookie, so the session ends with the Keycloak-validated one', function () {
+    ssoUser('Administrador');
+    fakeKeycloakIdentity();
+
+    $response = $this->get(route('sso.callback'));
+
+    $response->assertRedirect(route('dashboard'));
+    expect(collect($response->headers->getCookies())->map->getName()->filter(fn (string $name) => str_starts_with($name, 'remember_web_')))->toBeEmpty();
+});
+
 test('a person who already has a local account is linked by e-mail, keeping their roles', function () {
     $this->seed(AclSeeder::class);
     $user = User::factory()->create(['email' => 'Ana.Souza@Defensoria.Test', 'status' => UserStatus::Active]);

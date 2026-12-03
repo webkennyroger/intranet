@@ -8,6 +8,7 @@ use Database\Seeders\AclSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use SocialiteProviders\Manager\OAuth2\User as KeycloakIdentity;
+use Spatie\Permission\Models\Role;
 
 /**
  * Monta a identidade que o Keycloak devolveria no login (o "sub" vira o id).
@@ -132,6 +133,50 @@ test('an existing local account is linked by e-mail, ignoring case, and keeps it
         ->and($resolved->status)->toBe(UserStatus::Blocked)
         ->and($resolved->hasRole('Defensor'))->toBeTrue()
         ->and(User::whereRaw('LOWER(email) = ?', ['ana.souza@defensoria.test'])->count())->toBe(1);
+});
+
+test('an account with administrative power is not linked by e-mail unless Keycloak says the e-mail is verified', function (string $role, array $raw) {
+    $this->seed(AclSeeder::class);
+    $admin = User::factory()->create(['email' => 'ana.souza@defensoria.test']);
+    $admin->assignRole($role);
+
+    expect(fn () => resolveKeycloakUser(['user' => $raw]))
+        ->toThrow(SsoAuthenticationException::class, 'O e-mail desta conta ainda não foi verificado');
+
+    expect($admin->refresh()->keycloak_id)->toBeNull();
+})->with([
+    'super admin, flag false' => ['Super Administrador', ['email_verified' => false]],
+    'super admin, flag absent' => ['Super Administrador', []],
+]);
+
+test('a custom role that manages users or roles counts as administrative power too', function (string $permission) {
+    $this->seed(AclSeeder::class);
+    $role = Role::create(['name' => 'Gestor de pessoas', 'guard_name' => 'web']);
+    $role->givePermissionTo($permission);
+    $manager = User::factory()->create(['email' => 'ana.souza@defensoria.test']);
+    $manager->assignRole($role);
+
+    expect(fn () => resolveKeycloakUser(['user' => ['email_verified' => false]]))
+        ->toThrow(SsoAuthenticationException::class);
+})->with(['roles.manage', 'users.create', 'users.update', 'users.delete']);
+
+test('an account with administrative power is linked by e-mail once Keycloak confirms the e-mail', function () {
+    $this->seed(AclSeeder::class);
+    $admin = User::factory()->create(['email' => 'ana.souza@defensoria.test']);
+    $admin->assignRole('Super Administrador');
+
+    $resolved = resolveKeycloakUser(['user' => ['email_verified' => true]]);
+
+    expect($resolved->is($admin))->toBeTrue()
+        ->and($resolved->keycloak_id)->toBe('kc-sub-1');
+});
+
+test('a person without administrative power is still linked by e-mail when the verified flag is missing', function () {
+    $this->seed(AclSeeder::class);
+    $user = User::factory()->create(['email' => 'ana.souza@defensoria.test']);
+    $user->assignRole('Defensor');
+
+    expect(resolveKeycloakUser(['user' => ['email_verified' => false]])->is($user))->toBeTrue();
 });
 
 test('a local account already linked to another identity is never taken over', function () {

@@ -31,6 +31,11 @@ class Login extends Component
     #[Validate('required|min:6', as: 'senha')]
     public string $password = '';
 
+    /** Tentativas falhas por e-mail+IP e, num teto maior, só por IP, a cada minuto. */
+    private const MAX_ATTEMPTS = 5;
+
+    private const MAX_ATTEMPTS_PER_IP = 20;
+
     public bool $remember = false;
 
     /**
@@ -45,15 +50,19 @@ class Login extends Component
 
         $this->validate();
 
-        if (RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
-            $seconds = RateLimiter::availableIn($this->throttleKey());
-            $this->addError('login', "Muitas tentativas de login. Tente novamente em {$seconds} segundos.");
+        // Dois limites: 5 por e-mail+IP e um teto maior só por IP, que pega quem varia o e-mail
+        // a cada tentativa (o limite por e-mail sozinho nunca o alcançaria).
+        foreach ([[$this->throttleKey(), self::MAX_ATTEMPTS], [$this->ipThrottleKey(), self::MAX_ATTEMPTS_PER_IP]] as [$key, $max]) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                $seconds = RateLimiter::availableIn($key);
+                $this->addError('login', "Muitas tentativas de login. Tente novamente em {$seconds} segundos.");
 
-            return;
+                return;
+            }
         }
 
         if (! Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
-            RateLimiter::hit($this->throttleKey());
+            $this->registerFailedAttempt();
             $this->addError('login', 'E-mail ou senha inválidos.');
 
             return;
@@ -63,7 +72,7 @@ class Login extends Component
 
         if (! $user->isActive()) {
             Auth::logout();
-            RateLimiter::hit($this->throttleKey());
+            $this->registerFailedAttempt();
             $this->addError('login', $this->statusDeniedMessage($user->status));
 
             return;
@@ -73,7 +82,7 @@ class Login extends Component
         // exclusivamente pelo login institucional.
         if (! $user->isSuperAdmin()) {
             Auth::logout();
-            RateLimiter::hit($this->throttleKey());
+            $this->registerFailedAttempt();
             $this->addError('login', 'Sua conta entra pelo login institucional. Use o botão "Entrar com a conta institucional".');
 
             return;
@@ -98,6 +107,17 @@ class Login extends Component
             UserStatus::Blocked => EnsureUserIsActive::BLOCKED_MESSAGE,
             default => 'Não é possível acessar o sistema com esta conta.',
         };
+    }
+
+    private function registerFailedAttempt(): void
+    {
+        RateLimiter::hit($this->throttleKey());
+        RateLimiter::hit($this->ipThrottleKey());
+    }
+
+    private function ipThrottleKey(): string
+    {
+        return 'login-ip|'.request()->ip();
     }
 
     private function throttleKey(): string

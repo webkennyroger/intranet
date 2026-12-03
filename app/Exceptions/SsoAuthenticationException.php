@@ -30,6 +30,15 @@ class SsoAuthenticationException extends RuntimeException
      * O e-mail do Keycloak pertence a uma conta local que já está ligada a OUTRA
      * identidade institucional: vincular de novo permitiria assumir a conta alheia.
      */
+    /**
+     * Conta com poder administrativo só é vinculada pelo e-mail quando o Keycloak
+     * confirma que o endereço foi verificado (evita assumir um administrador).
+     */
+    public static function unverifiedPrivilegedEmail(): self
+    {
+        return new self('O e-mail desta conta ainda não foi verificado no login institucional. Procure o suporte de TI.');
+    }
+
     public static function accountConflict(): self
     {
         return new self('Esta conta já está vinculada a outra identidade institucional. Procure o suporte de TI.');

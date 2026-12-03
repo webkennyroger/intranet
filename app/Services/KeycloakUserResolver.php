@@ -43,10 +43,12 @@ class KeycloakUserResolver
             throw SsoAuthenticationException::missingEmail();
         }
 
-        // Não exigimos "email_verified": as contas do realm são provisionadas pela TI
-        // (sem auto-cadastro), então o indicador pode vir falso sem que o e-mail seja
-        // duvidoso. Se o realm passar a aceitar auto-cadastro, o vínculo por e-mail
-        // abaixo vira risco de sequestro de conta e essa checagem deve voltar.
+        // "email_verified" não é exigido de todo mundo: as contas do realm são provisionadas
+        // pela TI, então o indicador pode vir falso sem que o e-mail seja duvidoso. Mas ele é
+        // exigido para vincular, pelo e-mail, uma conta com poder administrativo (ver
+        // isPrivileged): se o realm deixar a pessoa editar o próprio e-mail, ela não pode
+        // assumir um administrador só por digitar o endereço dele.
+        $emailVerified = filter_var($ssoUser->user['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $name = trim((string) ($ssoUser->getName() ?: $ssoUser->getNickname())) ?: $email;
 
         // 1. Já vinculado: o "sub" é a chave estável e sobrevive à troca de e-mail.
@@ -63,6 +65,10 @@ class KeycloakUserResolver
         if ($user) {
             if ($user->keycloak_id !== null) {
                 throw SsoAuthenticationException::accountConflict();
+            }
+
+            if (! $emailVerified && $this->isPrivileged($user)) {
+                throw SsoAuthenticationException::unverifiedPrivilegedEmail();
             }
 
             $user->forceFill(['keycloak_id' => $keycloakId, 'name' => $name])->save();
@@ -84,6 +90,16 @@ class KeycloakUserResolver
         ])->save();
 
         return $user;
+    }
+
+    /**
+     * Conta que administra pessoas ou papéis (Super Administrador, ou quem gerencia
+     * papéis ou usuários): assumi-la dá o controle do portal.
+     */
+    private function isPrivileged(User $user): bool
+    {
+        return $user->hasRole(PermissionManager::SUPER_ADMIN_ROLE)
+            || $user->hasAnyPermission(['roles.manage', 'users.create', 'users.update', 'users.delete']);
     }
 
     /**

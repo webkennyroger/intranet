@@ -110,6 +110,23 @@ test('after five failed attempts the password form locks out further tries, even
     $this->assertGuest();
 });
 
+test('trying a different e-mail on every attempt is still stopped by the limit per IP', function () {
+    $user = loginUser(PermissionManager::SUPER_ADMIN_ROLE);
+
+    $component = Livewire::test(Login::class);
+
+    foreach (range(1, 20) as $attempt) {
+        $component->set('email', "alvo{$attempt}@defensoria.test")->set('password', 'senha-errada')->call('submit')->assertHasErrors('login');
+    }
+
+    // Um e-mail nunca tentado antes, com a senha certa: o teto do IP já foi atingido.
+    $component->set('email', $user->email)->set('password', 'senha-correta')
+        ->call('submit')
+        ->assertSee('Muitas tentativas de login');
+
+    $this->assertGuest();
+});
+
 test('logout ends the session and redirects to login', function () {
     $user = User::factory()->create(['status' => UserStatus::Active]);
 

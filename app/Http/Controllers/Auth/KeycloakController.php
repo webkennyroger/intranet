@@ -76,7 +76,10 @@ class KeycloakController extends Controller
             return Redirect::route('sso.pending')->with('sso_pending_name', $user->name);
         }
 
-        Auth::login($user, remember: true);
+        // Sem "lembrar de mim": o cookie remember reabriria a sessão sem consultar o Keycloak, e
+        // quem fosse desligado lá continuaria entrando. Quando a sessão expira, o botão do login
+        // institucional entra de volta sozinho enquanto a pessoa ainda estiver ativa no Keycloak.
+        Auth::login($user, remember: false);
         $request->session()->regenerate();
 
         $request->session()->put(self::SSO_SESSION_KEY, true);
