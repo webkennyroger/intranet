@@ -41,7 +41,10 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            // Relativa de propósito: o endereço vem do próprio navegador. Com APP_URL na frente, as
+            // imagens eram pedidas em outro host/esquema (ex.: APP_URL=http://localhost com o site em
+            // https://intranet.test) e sumiam da página.
+            'url' => '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
