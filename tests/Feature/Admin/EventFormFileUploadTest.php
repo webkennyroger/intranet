@@ -40,6 +40,30 @@ test('cover image and file persist and reload on edit', function () {
         ->assertSet('existingFilePath', $event->file_path);
 });
 
+test('stores the cover and the attachment under a random name with the real extension, never the name the client sent', function () {
+    Storage::fake('public');
+    actingAsRole('Administrador');
+    $category = EventCategory::factory()->create();
+    $gif = base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+
+    // Um GIF verdadeiro chamado "capa.html" passa na regra de imagem (que olha o conteúdo);
+    // se fosse gravado com o nome enviado, o servidor o entregaria como página HTML.
+    Livewire::test(EventForm::class)
+        ->set('title', 'Nome Enviado Pelo Cliente')
+        ->set('startsAt', '2026-10-20T09:00')
+        ->set('categoryId', $category->id)
+        ->set('coverImage', UploadedFile::fake()->createWithContent('capa.html', $gif)->mimeType('image/gif'))
+        ->set('file', UploadedFile::fake()->create('programacao.pdf', 50))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $event = Event::where('title', 'Nome Enviado Pelo Cliente')->firstOrFail();
+
+    expect($event->cover_image)->toEndWith('.gif')->not->toContain('capa')
+        ->and($event->file_path)->toEndWith('.pdf')->not->toContain('programacao');
+    Storage::disk('public')->assertExists([$event->cover_image, $event->file_path]);
+});
+
 test('choosing a cover image that cannot be previewed does not break the form and shows the validation message', function (string $name, string $mime) {
     actingAsRole('Administrador');
 

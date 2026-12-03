@@ -11,7 +11,6 @@ use App\Services\StoredFiles;
 use App\Services\UploadRules;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
@@ -179,11 +178,13 @@ class EventForm extends Component
             'starts_at' => $this->startsAt,
             'ends_at' => $this->endsAt !== '' ? $this->endsAt : null,
             'event_category_id' => $this->categoryId,
+            // Nome aleatório e extensão pelo conteúdo real: gravar com o nome enviado pelo cliente
+            // deixaria uma capa "x.html" (um GIF com script no fim) ser servida como página.
             'cover_image' => $this->coverImage
-                ? $this->coverImage->storeAs('events/'.Str::random(12), $this->coverImage->getClientOriginalName(), 'public')
+                ? UploadRules::store($this->coverImage, 'events')
                 : $this->existingCoverImage,
             'file_path' => $this->file
-                ? $this->file->storeAs('events/'.Str::random(12), $this->file->getClientOriginalName(), 'public')
+                ? UploadRules::store($this->file, 'events')
                 : $this->existingFilePath,
         ];
 

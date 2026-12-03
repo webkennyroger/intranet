@@ -300,7 +300,8 @@ test('an old Word, Excel or PowerPoint attachment that the server detects as a g
         ->assertHasNoErrors();
 
     $event = Event::where('title', 'Anexo Antigo')->first();
-    expect($event->file_path)->toEndWith($name);
+    // Nome aleatório, mas com a extensão enviada (o conteúdo OLE2 não tem extensão própria).
+    expect($event->file_path)->toEndWith('.'.pathinfo($name, PATHINFO_EXTENSION));
     Storage::disk('public')->assertExists($event->file_path);
 })->with([
     'doc detected as CDFV2' => ['antigo.doc', 'application/CDFV2'],
