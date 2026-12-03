@@ -33,7 +33,7 @@
 
 <div>
     @if ($paginator->hasPages())
-        <nav role="navigation" aria-label="Pagination Navigation" class="flex items-center justify-between">
+        <nav role="navigation" aria-label="{{ __('Pagination Navigation') }}" class="flex items-center justify-between">
             <div class="flex justify-between flex-1 sm:hidden">
                 <button type="button" wire:click.preserve-scroll="previousPage('{{ $paginator->getPageName() }}')" class="relative inline-flex items-center px-4 py-2 text-sm font-medium rounded-md leading-5 transition {{ $paginator->onFirstPage() ? '' : 'hover:bg-(--bg-hover)' }}" style="{{ $paginator->onFirstPage() ? $disabledStyle : $enabledStyle }}">
                     {!! __('pagination.previous') !!}
