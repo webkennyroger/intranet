@@ -1,10 +1,8 @@
 <?php
 
-use App\Livewire\Site\Auth\Login;
 use App\Models\User;
 use App\Services\PermissionManager;
 use Database\Seeders\AclSeeder;
-use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -66,14 +64,16 @@ test('the Super Administrador role always opens the admin area, even if it lost 
     expect(PermissionManager::canAccessAdmin($user))->toBeTrue();
 });
 
+// O login normal é o institucional (SSO): é o retorno do Keycloak que decide o
+// destino. A senha local só existe para o Super Administrador, que sempre entra
+// no painel.
 test('login sends a custom role to the dashboard only when it has a view permission', function (array $permissions, string $destination) {
     $user = userWithCustomRole($permissions);
+    fakeKeycloakIdentity(['id' => 'kc-redator', 'email' => $user->email]);
 
-    Livewire::test(Login::class)
-        ->set('email', $user->email)
-        ->set('password', 'password')
-        ->call('submit')
-        ->assertRedirect(route($destination));
+    $this->get(route('sso.callback'))->assertRedirect(route($destination));
+
+    $this->assertAuthenticatedAs($user);
 })->with([
     'with a view permission' => [['articles.view'], 'dashboard'],
     'without any view permission' => [[], 'inicio'],

@@ -35,4 +35,20 @@ return [
         ],
     ],
 
+    /*
+    | Login institucional (SSO via Keycloak). O Keycloak só responde "quem é" a
+    | pessoa; papéis e permissões continuam no Spatie, dentro do sistema.
+    | "redirect" precisa estar cadastrado em "Valid Redirect URIs" no client do
+    | realm (inclusive a URL de produção). "realms" (no plural) é o nome que o
+    | provedor do Socialite espera.
+    */
+    'keycloak' => [
+        'client_id' => env('KEYCLOAK_CLIENT_ID'),
+        'client_secret' => env('KEYCLOAK_CLIENT_SECRET'),
+        'redirect' => env('KEYCLOAK_REDIRECT_URI'),
+        'base_url' => env('KEYCLOAK_BASE_URL'),
+        'realms' => env('KEYCLOAK_REALM'),
+        'logout_redirect' => env('KEYCLOAK_LOGOUT_REDIRECT', env('APP_URL')),
+    ],
+
 ];

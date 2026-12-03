@@ -3,47 +3,63 @@
 use App\Enums\UserStatus;
 use App\Livewire\Site\Auth\Login;
 use App\Models\User;
+use App\Services\PermissionManager;
 use Database\Seeders\AclSeeder;
 use Livewire\Livewire;
 
-test('a user with correct credentials and active status can log in and lands on the site when they have no admin role', function () {
-    $user = User::factory()->create([
+/**
+ * Cria um usuário ativo com a senha "senha-correta". Com $role, semeia os papéis
+ * e o atribui; sem ele, a conta fica sem papel nenhum.
+ */
+function loginUser(?string $role = null, array $attributes = []): User
+{
+    $user = User::factory()->create(array_merge([
         'email' => 'ana@defensoria.am.gov.br',
         'password' => bcrypt('senha-correta'),
         'status' => UserStatus::Active,
-    ]);
+    ], $attributes));
 
-    Livewire::test(Login::class)
-        ->set('email', $user->email)
-        ->set('password', 'senha-correta')
-        ->call('submit')
-        ->assertRedirect(route('inicio'));
+    if ($role !== null) {
+        test()->seed(AclSeeder::class);
+        $user->assignRole($role);
+    }
 
-    $this->assertAuthenticatedAs($user);
-});
+    return $user;
+}
 
-test('a user with an admin role lands on the admin dashboard after login', function () {
-    $this->seed(AclSeeder::class);
-    $user = User::factory()->create([
-        'password' => bcrypt('senha-correta'),
-        'status' => UserStatus::Active,
-    ]);
-    $user->assignRole('Administrador');
+test('the Super Administrador logs in with e-mail and password and lands on the admin dashboard', function () {
+    $user = loginUser(PermissionManager::SUPER_ADMIN_ROLE);
 
     Livewire::test(Login::class)
         ->set('email', $user->email)
         ->set('password', 'senha-correta')
         ->call('submit')
         ->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($user);
 });
 
+test('only the Super Administrador may use the password form: every other account is sent to the institutional login', function (?string $role) {
+    $user = loginUser($role);
+
+    Livewire::test(Login::class)
+        ->set('email', $user->email)
+        ->set('password', 'senha-correta')
+        ->call('submit')
+        ->assertHasErrors('login')
+        ->assertSee('Sua conta entra pelo login institucional')
+        ->assertNoRedirect();
+
+    $this->assertGuest();
+    expect($user->refresh()->last_login_at)->toBeNull();
+})->with([
+    'no role at all' => [null],
+    'Administrador' => ['Administrador'],
+    'Defensor' => ['Defensor'],
+]);
+
 test('logging in records the last login timestamp', function () {
-    $user = User::factory()->create([
-        'email' => 'ana@defensoria.am.gov.br',
-        'password' => bcrypt('senha-correta'),
-        'status' => UserStatus::Active,
-        'last_login_at' => null,
-    ]);
+    $user = loginUser(PermissionManager::SUPER_ADMIN_ROLE, ['last_login_at' => null]);
 
     Livewire::test(Login::class)
         ->set('email', $user->email)
@@ -54,33 +70,42 @@ test('logging in records the last login timestamp', function () {
 });
 
 test('a user with the wrong password cannot log in', function () {
-    User::factory()->create([
-        'email' => 'ana@defensoria.am.gov.br',
-        'password' => bcrypt('senha-correta'),
-        'status' => UserStatus::Active,
-    ]);
+    $user = loginUser(PermissionManager::SUPER_ADMIN_ROLE);
 
     Livewire::test(Login::class)
-        ->set('email', 'ana@defensoria.am.gov.br')
+        ->set('email', $user->email)
         ->set('password', 'senha-errada')
         ->call('submit')
-        ->assertHasErrors('email');
+        ->assertHasErrors('login');
 
     $this->assertGuest();
 });
 
-test('a blocked user cannot log in even with the correct password', function () {
-    User::factory()->create([
-        'email' => 'bloqueado@defensoria.am.gov.br',
-        'password' => bcrypt('senha-correta'),
-        'status' => UserStatus::Blocked,
-    ]);
+test('a blocked Super Administrador cannot log in even with the correct password', function () {
+    $user = loginUser(PermissionManager::SUPER_ADMIN_ROLE, ['status' => UserStatus::Blocked]);
 
     Livewire::test(Login::class)
-        ->set('email', 'bloqueado@defensoria.am.gov.br')
+        ->set('email', $user->email)
         ->set('password', 'senha-correta')
         ->call('submit')
-        ->assertHasErrors('email');
+        ->assertHasErrors('login');
+
+    $this->assertGuest();
+});
+
+test('after five failed attempts the password form locks out further tries, even with the right password', function () {
+    $user = loginUser(PermissionManager::SUPER_ADMIN_ROLE);
+
+    $component = Livewire::test(Login::class)->set('email', $user->email);
+
+    foreach (range(1, 5) as $attempt) {
+        $component->set('password', 'senha-errada')->call('submit')->assertHasErrors('login');
+    }
+
+    $component->set('password', 'senha-correta')
+        ->call('submit')
+        ->assertHasErrors('login')
+        ->assertSee('Muitas tentativas de login');
 
     $this->assertGuest();
 });
@@ -93,6 +118,10 @@ test('logout ends the session and redirects to login', function () {
         ->assertRedirect(route('login'));
 
     $this->assertGuest();
+});
+
+test('a guest cannot call logout', function () {
+    $this->post(route('logout'))->assertRedirect(route('login'));
 });
 
 test('a logged-in user without admin access who opens the login page goes to the site instead of a forbidden dashboard', function () {

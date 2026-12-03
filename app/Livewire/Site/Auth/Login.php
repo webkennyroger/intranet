@@ -12,10 +12,16 @@ use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * Formulário de login público. Valida credenciais, aplica rate limiting
- * contra tentativas repetidas, bloqueia contas inativas/bloqueadas e,
- * se tudo passar, autentica o usuário e o leva ao painel (quem tem acesso
- * a ele) ou ao site.
+ * Tela de login. O acesso normal é o login institucional (SSO pelo Keycloak),
+ * que não passa por este componente; aqui fica só o formulário de e-mail e
+ * senha, que vale apenas para o Super Administrador — a conta de emergência,
+ * para quando o Keycloak estiver fora do ar. Quem tem outro papel e acerta a
+ * senha é mandado para o login institucional. Valida as credenciais, aplica
+ * rate limiting contra tentativas repetidas, bloqueia contas bloqueadas e, se
+ * tudo passar, autentica e leva ao painel ou ao site.
+ *
+ * Os erros que não são de um campo (credenciais, bloqueio, tentativas demais,
+ * login institucional) ficam na chave "login", mostrada no aviso do topo.
  */
 class Login extends Component
 {
@@ -27,20 +33,28 @@ class Login extends Component
 
     public bool $remember = false;
 
+    /**
+     * Se o formulário de e-mail e senha está aberto. Começa recolhido sob o botão
+     * do login institucional e continua aberto depois de uma tentativa.
+     */
+    public bool $showPasswordForm = false;
+
     public function submit(): void
     {
+        $this->showPasswordForm = true;
+
         $this->validate();
 
         if (RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
             $seconds = RateLimiter::availableIn($this->throttleKey());
-            $this->addError('email', "Muitas tentativas de login. Tente novamente em {$seconds} segundos.");
+            $this->addError('login', "Muitas tentativas de login. Tente novamente em {$seconds} segundos.");
 
             return;
         }
 
         if (! Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
             RateLimiter::hit($this->throttleKey());
-            $this->addError('email', 'E-mail ou senha inválidos.');
+            $this->addError('login', 'E-mail ou senha inválidos.');
 
             return;
         }
@@ -50,7 +64,17 @@ class Login extends Component
         if (! $user->isActive()) {
             Auth::logout();
             RateLimiter::hit($this->throttleKey());
-            $this->addError('email', $this->statusDeniedMessage($user->status));
+            $this->addError('login', $this->statusDeniedMessage($user->status));
+
+            return;
+        }
+
+        // A senha local sobrevive só para o Super Administrador: os demais entram
+        // exclusivamente pelo login institucional.
+        if (! $user->isSuperAdmin()) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+            $this->addError('login', 'Sua conta entra pelo login institucional. Use o botão "Entrar com a conta institucional".');
 
             return;
         }

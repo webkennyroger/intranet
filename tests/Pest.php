@@ -5,6 +5,10 @@ use Database\Seeders\AclSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Vite;
+use Laravel\Socialite\Facades\Socialite;
+use Mockery\MockInterface;
+use SocialiteProviders\Keycloak\Provider as KeycloakProvider;
+use SocialiteProviders\Manager\OAuth2\User as KeycloakIdentity;
 use Tests\TestCase;
 
 // Testes Feature: não dependem do front-end compilado. Sem withoutVite(), um
@@ -52,6 +56,51 @@ function actingAsRole(string $role): User
     test()->actingAs($user);
 
     return $user;
+}
+
+/**
+ * Preenche o client do Keycloak (services.keycloak) com valores de teste. Sem
+ * essas chaves o login institucional se declara "não configurado" e manda a
+ * pessoa de volta ao login; o ambiente de testes não herda o .env real.
+ */
+function configureKeycloak(): void
+{
+    config()->set('services.keycloak', [
+        'client_id' => 'intranet',
+        'client_secret' => 'segredo-de-teste',
+        'redirect' => 'http://localhost/auth/keycloak/callback',
+        'base_url' => 'https://sso.example.test',
+        'realms' => 'dpe',
+        'logout_redirect' => 'http://localhost',
+    ]);
+}
+
+/**
+ * Faz o callback do login institucional devolver a identidade informada, sem
+ * falar com o Keycloak: configura o client e troca o driver do Socialite por
+ * um falso (da classe real do Keycloak, para o controller reconhecê-lo).
+ * Devolve o driver falso, para o teste combinar outras chamadas.
+ *
+ * @param  array<string, string|null>  $identity  id (o "sub"), nickname, name e email
+ * @param  array<string, string>  $tokenBody  resposta do endpoint de token (traz o id_token)
+ */
+function fakeKeycloakIdentity(array $identity = [], array $tokenBody = ['id_token' => 'id-token-de-teste']): MockInterface
+{
+    configureKeycloak();
+
+    $ssoUser = (new KeycloakIdentity)->map(array_merge([
+        'id' => 'kc-sub-1',
+        'nickname' => 'ana.souza',
+        'name' => 'Ana Souza',
+        'email' => 'ana.souza@defensoria.test',
+    ], $identity))->setAccessTokenResponseBody($tokenBody);
+
+    $provider = Mockery::mock(KeycloakProvider::class);
+    $provider->shouldReceive('user')->andReturn($ssoUser);
+
+    Socialite::shouldReceive('driver')->with('keycloak')->andReturn($provider);
+
+    return $provider;
 }
 
 /**

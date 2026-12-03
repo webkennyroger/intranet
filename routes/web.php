@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Auth\KeycloakController;
+use App\Http\Controllers\Auth\LogoutController;
 use App\Livewire\Admin\ActivityLogIndex;
 use App\Livewire\Admin\Appearance\AppearanceForm;
 use App\Livewire\Admin\Articles\ArticleForm;
@@ -36,22 +38,22 @@ use App\Livewire\Site\Search\SearchIndex;
 use App\Livewire\Site\Services\ServicesIndex;
 use App\Livewire\Site\Sos\SosIndex;
 use App\Livewire\Site\Trainings\TrainingsIndex;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 // Login: só acessível para quem ainda não está autenticado.
 Route::middleware('guest')->group(function () {
     Route::get('/login', Login::class)->name('login');
+
+    // Login institucional (SSO via Keycloak). A URI do callback precisa estar cadastrada em
+    // "Valid Redirect URIs" no client do realm.
+    Route::get('/auth/keycloak/redirect', [KeycloakController::class, 'redirect'])->name('sso.redirect');
+    Route::get('/auth/keycloak/callback', [KeycloakController::class, 'callback'])->name('sso.callback');
+    Route::view('/auth/aguardando-liberacao', 'auth.sso-pending')->name('sso.pending');
 });
 
-// Logout: invalida a sessão e gera um novo token CSRF antes de voltar ao login.
-Route::post('/logout', function () {
-    Auth::logout();
-    request()->session()->invalidate();
-    request()->session()->regenerateToken();
-
-    return redirect()->route('login');
-})->middleware('auth')->name('logout');
+// Logout: invalida a sessão e gera um novo token CSRF antes de voltar ao login (e, para
+// quem entrou pelo SSO, encerra também a sessão no Keycloak).
+Route::post('/logout', LogoutController::class)->middleware('auth')->name('logout');
 
 // Página inicial da intranet, após o login.
 Route::get('/inicio', HomeIndex::class)

@@ -42,7 +42,7 @@ test('invalid input shows the validation message in Portuguese', function (strin
     'short password' => ['ana@defensoria.am.gov.br', '123', 'O campo senha deve ter pelo menos 6 caracteres.'],
 ]);
 
-test('the credentials error is rendered once, inline on the e-mail field and announced as an alert', function () {
+test('the credentials error is rendered once, in the banner at the top of the card, announced as an alert', function () {
     $user = User::factory()->create(['email' => 'ana@defensoria.am.gov.br']);
 
     $html = Livewire::test(Login::class)
@@ -52,6 +52,14 @@ test('the credentials error is rendered once, inline on the e-mail field and ann
         ->html();
 
     expect(substr_count($html, 'E-mail ou senha inválidos.'))->toBe(1)
-        ->and($html)->toContain('role="alert"')
-        ->and($html)->toContain('aria-invalid="true"');
+        ->and(substr_count($html, 'role="alert"'))->toBe(1);
+});
+
+test('the password form stays open after a failed attempt so the person can try again', function () {
+    Livewire::test(Login::class)
+        ->assertSet('showPasswordForm', false)
+        ->set('email', 'ana@defensoria.am.gov.br')
+        ->set('password', 'senha-errada')
+        ->call('submit')
+        ->assertSet('showPasswordForm', true);
 });

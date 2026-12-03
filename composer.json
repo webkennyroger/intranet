@@ -9,9 +9,11 @@
         "php": "^8.5",
         "barryvdh/laravel-dompdf": "^3.1",
         "laravel/framework": "^13.8",
+        "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.4",
         "phpoffice/phpspreadsheet": "^5.10",
+        "socialiteproviders/keycloak": "^5.3",
         "spatie/laravel-permission": "^8.3",
         "symfony/html-sanitizer": "^8.2"
     },

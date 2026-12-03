@@ -31,6 +31,13 @@
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
+        <!-- O login institucional nunca fala com o Keycloak real nos testes, mesmo com o .env
+             preenchido: cada teste que precisa dele configura o client por conta própria. -->
+        <env name="KEYCLOAK_BASE_URL" value=""/>
+        <env name="KEYCLOAK_REALM" value=""/>
+        <env name="KEYCLOAK_CLIENT_ID" value=""/>
+        <env name="KEYCLOAK_CLIENT_SECRET" value=""/>
+        <env name="KEYCLOAK_REDIRECT_URI" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

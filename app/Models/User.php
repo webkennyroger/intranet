@@ -50,6 +50,15 @@ class User extends Authenticatable
         return $this->hasRole(PermissionManager::SUPER_ADMIN_ROLE);
     }
 
+    /**
+     * Se a conta já foi vinculada ao login institucional (Keycloak). O vínculo
+     * (`keycloak_id`) nunca é preenchido pelos formulários: só o fluxo do SSO o define.
+     */
+    public function isSsoUser(): bool
+    {
+        return $this->keycloak_id !== null;
+    }
+
     public static function superAdministratorCount(): int
     {
         return static::role(PermissionManager::SUPER_ADMIN_ROLE)->count();
