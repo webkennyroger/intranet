@@ -1,7 +1,7 @@
 {{--
     Tela de Usuários & Acessos (admin).
     Lista quem entrou pelo login institucional, permitindo buscar,
-    cadastrar um novo usuário, trocar o papel/perfil de cada operador,
+    trocar o papel/perfil de cada operador,
     revogar ou conceder acesso (bloquear/desbloquear), excluir usuários e
     restaurar os já excluídos ("Mostrar excluídos" troca a lista pela dos
     excluídos). Cada ação só aparece para quem tem a permissão do módulo
@@ -12,15 +12,7 @@
     <!-- Cabeçalho da Página -->
     <x-admin.page-header icon="user" title="Usuários & Acessos"
         subtitle="Libere o acesso de quem entrou pelo login institucional e defina o perfil de cada operador."
-        :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Usuários & Acessos']]">
-        @can('users.create')
-            <x-slot:actions>
-                <x-ui.button wire:click="closeForm" x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'user-form' }))">
-                    <i class="fa-solid fa-plus mr-1"></i> Novo usuário
-                </x-ui.button>
-            </x-slot:actions>
-        @endcan
-    </x-admin.page-header>
+        :breadcrumbs="[['label' => 'Painel', 'href' => route('dashboard')], ['label' => 'Usuários & Acessos']]" />
 
     <!-- Busca e filtro de excluídos -->
     <div class="ui-card p-5">
@@ -110,23 +102,12 @@
                     @endcanany
                 </td>
                 <td class="px-6 py-3">
-                    @if ($canEdit)
-                        <button wire:click="edit({{ $user->id }})"
-                            x-on:click="window.dispatchEvent(new CustomEvent('open-modal', { detail: 'user-form' }))"
-                            class="text-left font-semibold hover:underline" style="color: var(--text-primary);">
-                            {{ $user->name }}
-                            @if ($user->id === auth()->id())
-                                <span class="font-normal text-xs" style="color: var(--text-muted);">(você)</span>
-                            @endif
-                        </button>
-                    @else
-                        <p class="font-semibold" style="color: var(--text-primary);">
-                            {{ $user->name }}
-                            @if ($user->id === auth()->id())
-                                <span class="font-normal text-xs" style="color: var(--text-muted);">(você)</span>
-                            @endif
-                        </p>
-                    @endif
+                    <p class="font-semibold" style="color: var(--text-primary);">
+                        {{ $user->name }}
+                        @if ($user->id === auth()->id())
+                            <span class="font-normal text-xs" style="color: var(--text-muted);">(você)</span>
+                        @endif
+                    </p>
                     <p class="text-xs" style="color: var(--text-muted);">{{ $user->email }}</p>
                     {{-- Quem entra pela primeira vez pelo login institucional nasce bloqueado e
                          sem papel: o selo ajuda a achar quem espera liberação (ação "Conceder acesso"). --}}
@@ -212,20 +193,4 @@
         </x-ui.data-table>
     </div>
     @endisland
-
-    <!-- Modal: Formulário de Usuário -->
-    <x-ui.modal name="user-form" maxWidth="lg">
-        <x-slot:header>
-            <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: linear-gradient(135deg, var(--admin-primary, var(--brand-primary, #0C4A34)), color-mix(in srgb, var(--admin-primary, var(--brand-primary, #0C4A34)) 70%, black));">
-                    <i class="fa-solid fa-user text-white"></i>
-                </span>
-                <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Usuários</span>
-                    <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingUser ? 'Editar usuário' : 'Novo usuário' }}</p>
-                </div>
-            </div>
-        </x-slot:header>
-        <livewire:admin.users.user-form :user="$editingUser" :key="'user-form-' . ($editingUserId ?? 'new')" />
-    </x-ui.modal>
 </div>

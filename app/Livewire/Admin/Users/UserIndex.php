@@ -9,8 +9,6 @@ use App\Services\ActivityLogger;
 use App\Services\PermissionManager;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\Locked;
-use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Spatie\Permission\Models\Role;
@@ -24,14 +22,6 @@ use Spatie\Permission\Models\Role;
 class UserIndex extends Component
 {
     use ClampsPagination, WithPagination;
-
-    /**
-     * Travada: só os métodos do componente a alteram, senão o navegador
-     * poderia apontar o formulário para qualquer usuário sem passar pelas
-     * checagens de permissão de edit().
-     */
-    #[Locked]
-    public ?int $editingUserId = null;
 
     public string $search = '';
 
@@ -53,26 +43,6 @@ class UserIndex extends Component
     {
         $this->resetPage();
         $this->selected = [];
-    }
-
-    #[On('user-saved')]
-    public function refreshList(): void
-    {
-        $this->editingUserId = null;
-        $this->dispatch('close-modal', 'user-form');
-    }
-
-    public function edit(int $userId): void
-    {
-        abort_unless(auth()->user()->can('users.update'), 403);
-        abort_unless(User::findOrFail($userId)->canBeManagedBy(auth()->user()), 403);
-
-        $this->editingUserId = $userId;
-    }
-
-    public function closeForm(): void
-    {
-        $this->editingUserId = null;
     }
 
     public function changeRole(int $userId): void
@@ -364,9 +334,7 @@ class UserIndex extends Component
     {
         $this->fillRoleChoices();
 
-        return view('livewire.admin.users.user-index', [
-            'editingUser' => $this->editingUserId ? User::find($this->editingUserId) : null,
-        ])->layout('layouts.admin', ['title' => 'Usuários']);
+        return view('livewire.admin.users.user-index')->layout('layouts.admin', ['title' => 'Usuários']);
     }
 
     /**

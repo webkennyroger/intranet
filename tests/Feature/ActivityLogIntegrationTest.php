@@ -13,7 +13,6 @@ use App\Livewire\Admin\Services\ServiceLinkForm;
 use App\Livewire\Admin\Services\ServiceLinkIndex;
 use App\Livewire\Admin\Trainings\TrainingForm;
 use App\Livewire\Admin\Trainings\TrainingIndex;
-use App\Livewire\Admin\Users\UserForm;
 use App\Livewire\Admin\Users\UserIndex;
 use App\Livewire\Admin\Videos\VideoForm;
 use App\Livewire\Admin\Videos\VideoIndex;
@@ -189,19 +188,10 @@ test('training create, publish toggle and delete are logged', function () {
     expect(ActivityLog::where('action', 'deleted')->where('subject_id', $training->id)->exists())->toBeTrue();
 });
 
-test('creating a user, changing their role, blocking and deleting them are logged', function () {
+test('changing the role of a user, blocking and deleting them are logged', function () {
     actingAsSuperAdminForLogging();
 
-    Livewire::test(UserForm::class)
-        ->set('name', 'Novo Usuário')
-        ->set('username', 'novo.usuario')
-        ->set('email', 'novo@defensoria.am.gov.br')
-        ->set('password', 'senha-segura-123')
-        ->set('role', 'Administrador')
-        ->call('save');
-
-    $user = User::where('email', 'novo@defensoria.am.gov.br')->first();
-    expect(ActivityLog::where('action', 'created')->where('subject_id', $user->id)->exists())->toBeTrue();
+    $user = User::factory()->create()->assignRole('Administrador');
 
     Livewire::test(UserIndex::class)
         ->set("roleChoice.{$user->id}", 'Defensor')
@@ -217,18 +207,6 @@ test('creating a user, changing their role, blocking and deleting them are logge
     expect(ActivityLog::where('action', 'deleted')->where('subject_id', $user->id)->exists())->toBeTrue();
 });
 
-test('a user password is never recorded in the activity log changes', function () {
-    actingAsSuperAdminForLogging();
-    $user = User::factory()->create();
-
-    Livewire::test(UserForm::class, ['user' => $user])
-        ->set('password', 'nova-senha-123')
-        ->call('save');
-
-    $log = ActivityLog::where('subject_id', $user->id)->where('subject_type', User::class)->latest()->first();
-    expect($log?->changes ?? [])->not->toHaveKey('password');
-});
-
 test('deleting a forum topic from the admin moderation page is logged', function () {
     actingAsSuperAdminForLogging();
     $topic = ForumTopic::factory()->create(['title' => 'Tópico Teste']);
@@ -236,30 +214,6 @@ test('deleting a forum topic from the admin moderation page is logged', function
     Livewire::test(AdminForumIndex::class)->call('delete', $topic->id);
 
     expect(ActivityLog::where('action', 'deleted')->where('subject_id', $topic->id)->exists())->toBeTrue();
-});
-
-test('saving a user without changing anything does not log an update', function () {
-    actingAsSuperAdminForLogging();
-    $user = User::factory()->create(['birth_date' => '1990-05-17', 'department' => 'Núcleo Cível']);
-    $user->assignRole('Administrador');
-
-    Livewire::test(UserForm::class, ['user' => $user])->call('save')->assertHasNoErrors();
-
-    expect(ActivityLog::where('action', 'updated')->where('subject_id', $user->id)->exists())->toBeFalse();
-});
-
-test('changing the birth date of a user logs both dates as plain dates', function () {
-    actingAsSuperAdminForLogging();
-    $user = User::factory()->create(['birth_date' => '1990-05-17']);
-    $user->assignRole('Administrador');
-
-    Livewire::test(UserForm::class, ['user' => $user])
-        ->set('birthDate', '1991-06-18')
-        ->call('save')
-        ->assertHasNoErrors();
-
-    $log = ActivityLog::where('action', 'updated')->where('subject_id', $user->id)->sole();
-    expect($log->changes)->toBe(['birth_date' => ['old' => '1990-05-17', 'new' => '1991-06-18']]);
 });
 
 test('saving an event without changing anything does not log an update', function () {

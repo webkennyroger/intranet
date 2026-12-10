@@ -1,12 +1,10 @@
 <?php
 
 use App\Enums\UserStatus;
-use App\Livewire\Admin\Users\UserForm;
 use App\Livewire\Admin\Users\UserIndex;
 use App\Models\User;
 use Database\Seeders\AclSeeder;
 use Illuminate\Support\Facades\DB;
-use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -136,21 +134,6 @@ test('an Administrador has no permission to delete users at all', function () {
     expect(User::find($superAdmin->id))->not->toBeNull();
 });
 
-test('clicking edit on a user loads their data into the form', function () {
-    $this->seed(AclSeeder::class);
-
-    $admin = User::factory()->create();
-    $admin->assignRole('Super Administrador');
-    $target = User::factory()->create(['name' => 'Fernanda Costa']);
-    $target->assignRole('Defensor');
-
-    $this->actingAs($admin);
-
-    Livewire::test(UserIndex::class)
-        ->call('edit', $target->id)
-        ->assertSee('Fernanda Costa');
-});
-
 test('an Administrador has no permission to block users at all', function () {
     $this->seed(AclSeeder::class);
 
@@ -245,28 +228,6 @@ test('a user can be assigned to a custom role created in Papéis & Permissões',
         ->assertHasNoErrors();
 
     expect($target->refresh()->hasRole('Editor de Conteúdo'))->toBeTrue();
-});
-
-test('creating a user through the form can assign a custom role', function () {
-    $this->seed(AclSeeder::class);
-    Role::create(['name' => 'Editor de Conteúdo', 'guard_name' => 'web']);
-
-    $admin = User::factory()->create();
-    $admin->assignRole('Super Administrador');
-    $this->actingAs($admin);
-
-    Livewire::test(UserForm::class)
-        ->set('name', 'Novo Editor')
-        ->set('username', 'novoeditor')
-        ->set('email', 'novoeditor@defensoria.am.gov.br')
-        ->set('password', 'password123')
-        ->set('role', 'Editor de Conteúdo')
-        ->call('save')
-        ->assertHasNoErrors();
-
-    $user = User::where('email', 'novoeditor@defensoria.am.gov.br')->first();
-    expect($user)->not->toBeNull()
-        ->and($user->hasRole('Editor de Conteúdo'))->toBeTrue();
 });
 
 test('changing the role to Defensor via the inline select updates the user role', function () {
@@ -381,25 +342,6 @@ test('an Administrador has no permission to bulk block or bulk delete users', fu
         ->and($superAdmin->refresh()->isActive())->toBeTrue();
 });
 
-test('an Administrador cannot create or update a user via UserForm, even by setting role to Super Administrador', function () {
-    $this->seed(AclSeeder::class);
-
-    $admin = User::factory()->create();
-    $admin->assignRole('Administrador');
-    $this->actingAs($admin);
-
-    Livewire::test(UserForm::class)
-        ->set('name', 'Invasor')
-        ->set('username', 'invasor')
-        ->set('email', 'invasor@example.com')
-        ->set('password', 'password123')
-        ->set('role', 'Super Administrador')
-        ->call('save')
-        ->assertForbidden();
-
-    expect(User::where('email', 'invasor@example.com')->exists())->toBeFalse();
-});
-
 test('toggleSelectAllOnPage selects then deselects every user on the current page', function () {
     $this->seed(AclSeeder::class);
     $admin = User::factory()->create();
@@ -412,27 +354,6 @@ test('toggleSelectAllOnPage selects then deselects every user on the current pag
 
     $component->call('toggleSelectAllOnPage');
     expect($component->get('selected'))->toHaveCount(0);
-});
-
-test('forbids opening the edit form for a user who only has users.view', function () {
-    $this->seed(AclSeeder::class);
-    $viewer = User::factory()->create();
-    $viewer->givePermissionTo('users.view');
-    $this->actingAs($viewer);
-    $target = User::factory()->create();
-
-    Livewire::test(UserIndex::class)->call('edit', $target->id)->assertForbidden();
-});
-
-test('does not let the browser load a user into the form by writing editingUserId directly', function () {
-    $this->seed(AclSeeder::class);
-    $viewer = User::factory()->create();
-    $viewer->givePermissionTo('users.view');
-    $this->actingAs($viewer);
-    $target = User::factory()->create();
-
-    expect(fn () => Livewire::test(UserIndex::class)->set('editingUserId', $target->id))
-        ->toThrow(CannotUpdateLockedPropertyException::class);
 });
 
 test('shows each row and bulk action only to users who hold its permission', function (array $permissions, array $visible, array $hidden) {
@@ -450,17 +371,17 @@ test('shows each row and bulk action only to users who hold its permission', fun
     'users.view only' => [
         ['users.view'],
         [],
-        ['wire:click="edit(', 'wire:change="changeRole(', 'toggleBlock(', '$wire.delete(', 'wire:model.live="selected"', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"', '$wire.bulkDelete('],
+        ['wire:change="changeRole(', 'toggleBlock(', '$wire.delete(', 'wire:model.live="selected"', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"', '$wire.bulkDelete('],
     ],
     'users.update' => [
         ['users.view', 'users.update'],
-        ['wire:click="edit(', 'wire:change="changeRole(', 'toggleBlock(', 'wire:model.live="selected"', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"'],
+        ['wire:change="changeRole(', 'toggleBlock(', 'wire:model.live="selected"', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"'],
         ['$wire.delete(', '$wire.bulkDelete('],
     ],
     'users.delete' => [
         ['users.view', 'users.delete'],
         ['$wire.delete(', 'wire:model.live="selected"', '$wire.bulkDelete('],
-        ['wire:click="edit(', 'wire:change="changeRole(', 'toggleBlock(', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"'],
+        ['wire:change="changeRole(', 'toggleBlock(', 'wire:click="bulkBlock"', 'wire:click="bulkUnblock"'],
     ],
 ]);
 
