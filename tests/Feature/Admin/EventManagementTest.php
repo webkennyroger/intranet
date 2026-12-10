@@ -30,6 +30,22 @@ test('upcomingEvents still lists an event scheduled earlier today, even after it
         ->and($ids)->not->toContain($yesterday->id);
 });
 
+test('upcomingEvents lists every future event, not only the first few', function () {
+    actingAsRole('Administrador');
+    Event::factory()->count(8)->sequence(fn ($sequence) => ['starts_at' => now()->addDays($sequence->index + 1)])->create();
+
+    $upcoming = Livewire::test(EventIndex::class)->instance()->upcomingEvents();
+
+    expect($upcoming)->toHaveCount(8);
+});
+
+test('the upcoming events list of the sidebar scrolls instead of growing with the number of events', function () {
+    actingAsRole('Administrador');
+    Event::factory()->count(8)->sequence(fn ($sequence) => ['starts_at' => now()->addDays($sequence->index + 1)])->create();
+
+    Livewire::test(EventIndex::class)->assertSeeHtml('max-h-96 overflow-y-auto');
+});
+
 test('creating an event saves it with the given dates', function () {
     actingAsRole('Administrador');
     $category = EventCategory::factory()->create();

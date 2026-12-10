@@ -90,7 +90,9 @@
                         <i class="fa-solid fa-circle-info mr-1"></i> Bem-vindo(a) ao seu calendário! Os próximos eventos aparecerão aqui.
                     </div>
                 @else
-                    <div class="space-y-2">
+                    {{-- Altura máxima com rolagem: a lista traz todos os eventos futuros, e a
+                         barra lateral não cresce junto com ela. --}}
+                    <div class="space-y-2 max-h-96 overflow-y-auto pr-1">
                         @foreach ($this->upcomingEvents as $event)
                             <button
                                 type="button"

@@ -387,7 +387,7 @@ class EventIndex extends Component
     #[Computed]
     public function upcomingEvents(): Collection
     {
-        return Event::with('category')->whereDate('starts_at', '>=', today())->orderBy('starts_at')->limit(5)->get();
+        return Event::with('category')->whereDate('starts_at', '>=', today())->orderBy('starts_at')->get();
     }
 
     public function render()
