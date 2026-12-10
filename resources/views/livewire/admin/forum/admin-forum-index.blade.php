@@ -99,7 +99,7 @@
                         @endcan
                     </td>
                     <td class="px-6 py-3">
-                        <a href="{{ route('forum.show', $topic) }}" target="_blank" class="text-emerald-700 hover:underline">{{ $topic->title }}</a>
+                        <a href="{{ route('forum.show', $topic) }}" target="_blank" class="text-(--admin-text) hover:underline">{{ $topic->title }}</a>
                     </td>
                     <td class="px-6 py-3">{{ $topic->author->name }}</td>
                     <td class="px-6 py-3">

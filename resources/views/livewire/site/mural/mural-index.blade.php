@@ -73,7 +73,7 @@
                             @endif
                             <div class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
                                 <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
-                                <button wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->is_liked ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
+                                <button wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->is_liked ? 'text-(--brand-text)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
                                     <i class="fa-{{ $article->is_liked ? 'solid' : 'regular' }} fa-heart"></i>
                                     <span>{{ $article->liked_by_users_count }}</span>
                                 </button>
@@ -98,7 +98,7 @@
                             <span class="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded" style="background-color: {{ $muralCategory?->lightColor() ?? 'var(--brand-primary-light, #0C4A341a)' }}; color: {{ $muralCategory?->color ?? 'var(--brand-primary, #0C4A34)' }};">{{ $muralCategory?->name ?? 'Geral' }}</span>
                         </div>
                         <div class="mt-1">
-                            <a href="{{ route('mural.show', $article) }}" class="text-lg font-medium text-slate-700 dark:text-(--text-primary) hover:text-emerald-700 focus:text-emerald-700">
+                            <a href="{{ route('mural.show', $article) }}" class="text-lg font-medium text-slate-700 dark:text-(--text-primary) hover:text-(--brand-text) focus:text-(--brand-text)">
                                 {{ $article->title }}
                             </a>
                         </div>

@@ -42,7 +42,7 @@
                     </div>
                     @if ($reply->author_id === auth()->id())
                         <div class="space-x-2 text-xs">
-                            <button wire:click="editReply({{ $reply->id }})" class="text-emerald-700 hover:underline">Editar</button>
+                            <button wire:click="editReply({{ $reply->id }})" class="text-(--brand-text) hover:underline">Editar</button>
                             <button @click="confirmAction('Confirma a exclusão desta resposta?', () => $wire.deleteReply({{ $reply->id }}))" class="text-red-600 hover:underline">Excluir</button>
                         </div>
                     @elseif ($canModerate)

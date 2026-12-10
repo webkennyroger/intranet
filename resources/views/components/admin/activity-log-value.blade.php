@@ -30,7 +30,7 @@
     <span x-data="{ open: false }" {{ $attributes->merge(['class' => 'min-w-0 break-words']) }}>
         <span x-show="! open">{{ \Illuminate\Support\Str::limit($text, $limit) }}</span>
         <span x-show="open" x-cloak>{{ $text }}</span>
-        <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" class="text-xs font-semibold underline underline-offset-2" style="color: var(--admin-primary);" x-text="open ? 'ver menos' : 'ver mais'">ver mais</button>
+        <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" class="text-xs font-semibold underline underline-offset-2" style="color: var(--admin-text);" x-text="open ? 'ver menos' : 'ver mais'">ver mais</button>
     </span>
 @else
     <span {{ $attributes->merge(['class' => 'min-w-0 break-words']) }}>{{ $text }}</span>

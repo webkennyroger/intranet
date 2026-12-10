@@ -22,7 +22,7 @@
                             Excluir selecionadas
                         </button>
                     @endif
-                    <button type="button" wire:click="toggleSelectAllPhotos" class="text-xs font-semibold hover:underline" style="color: var(--admin-primary);">
+                    <button type="button" wire:click="toggleSelectAllPhotos" class="text-xs font-semibold hover:underline" style="color: var(--admin-text);">
                         {{ count($selectedPhotoIds) === $album->photos->count() ? 'Desmarcar todas' : 'Selecionar todas' }}
                     </button>
                 </div>

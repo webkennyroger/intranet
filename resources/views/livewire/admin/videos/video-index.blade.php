@@ -193,7 +193,7 @@
                     <i class="fa-solid fa-video text-white"></i>
                 </span>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Vídeos</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Vídeos</span>
                     <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingVideo ? 'Editar vídeo' : 'Novo vídeo' }}</p>
                 </div>
             </div>

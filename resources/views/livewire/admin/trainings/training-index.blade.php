@@ -179,7 +179,7 @@
                     <i class="fa-solid fa-graduation-cap text-white"></i>
                 </span>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Capacitações</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Capacitações</span>
                     <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingTraining ? 'Editar capacitação' : 'Nova capacitação' }}</p>
                 </div>
             </div>

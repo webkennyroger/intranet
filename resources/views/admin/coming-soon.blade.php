@@ -12,7 +12,7 @@
 
     <!-- Aviso de em construção -->
     <div class="ui-card p-12 text-center mt-4">
-        <i class="fa-solid fa-screwdriver-wrench text-4xl text-emerald-600 mb-4"></i>
+        <i class="fa-solid fa-screwdriver-wrench text-4xl text-(--admin-text) mb-4"></i>
         <h2 class="text-lg font-bold" style="color: var(--text-primary);">{{ $title }}</h2>
         <p class="mt-2" style="color: var(--text-secondary);">Esta seção está em construção.</p>
     </div>

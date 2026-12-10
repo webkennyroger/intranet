@@ -19,6 +19,9 @@
 
 @php
     $accent = 'var(--brand-primary, #0C4A34)';
+    // Cor para texto/borda sobre o fundo do card: no modo escuro o layout troca esta variável
+    // por um verde claro legível (a mesma do item ativo do menu); o --brand-primary some no escuro.
+    $textAccent = 'var(--brand-primary-dark, var(--brand-primary, #0C4A34))';
     $iconBg ??= "background: linear-gradient(135deg, {$accent}, color-mix(in srgb, {$accent} 70%, black));";
 @endphp
 
@@ -47,7 +50,7 @@
                 {{ $actions }}
             @endisset
 
-            <a href="{{ $back ?? route('inicio') }}" class="shrink-0 inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition hover:brightness-95 active:brightness-90" style="background-color: color-mix(in srgb, {{ $accent }} 10%, transparent); color: {{ $accent }}; border: 1.5px solid color-mix(in srgb, {{ $accent }} 30%, transparent);">
+            <a href="{{ $back ?? route('inicio') }}" class="shrink-0 inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition hover:brightness-95 active:brightness-90" style="background-color: color-mix(in srgb, {{ $accent }} 10%, transparent); color: {{ $textAccent }}; border: 1.5px solid color-mix(in srgb, {{ $textAccent }} 40%, transparent);">
                 <i class="fa-solid fa-arrow-left text-xs"></i> Voltar
             </a>
         </div>

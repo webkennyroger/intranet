@@ -41,7 +41,7 @@ Tela de gestão do Conselho Superior (admin): processos SEI do conselho
                 @if ($processSearch !== '')
                     <span class="text-xs shrink-0" style="color: var(--text-muted);">{{ $this->processes->total() }} {{ $this->processes->total() === 1 ? 'resultado' : 'resultados' }}</span>
                     <button type="button" wire:click="$set('processSearch', '')" class="text-xs font-semibold shrink-0 hover:underline"
-                        style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Limpar</button>
+                        style="color: var(--admin-text, var(--brand-text, #0C4A34));">Limpar</button>
                 @endif
             </div>
         </div>
@@ -165,7 +165,7 @@ Tela de gestão do Conselho Superior (admin): processos SEI do conselho
                         <i class="fa-solid fa-folder-open text-white"></i>
                     </span>
                     <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Conselho Superior</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Conselho Superior</span>
                         <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingProcess ? 'Editar processo' : 'Novo processo' }}</p>
                     </div>
                 </div>

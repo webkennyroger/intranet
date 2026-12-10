@@ -113,7 +113,7 @@
                 <td class="px-6 py-3">
                     <div class="flex items-center gap-2.5">
                         <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style="background-color: var(--admin-primary-light);">
-                            <i class="fa-solid fa-{{ $link->icon }}" style="color: var(--admin-primary);"></i>
+                            <i class="fa-solid fa-{{ $link->icon }}" style="color: var(--admin-text);"></i>
                         </span>
                         <span class="font-semibold" style="color: var(--text-primary);">{{ $link->title }}</span>
                     </div>
@@ -153,7 +153,7 @@
                     <i class="fa-solid fa-link text-white"></i>
                 </span>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Serviços</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Serviços</span>
                     <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingLink ? 'Editar serviço' : 'Novo serviço' }}</p>
                 </div>
             </div>

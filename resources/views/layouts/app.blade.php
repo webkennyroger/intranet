@@ -4,6 +4,8 @@
     Define as variáveis CSS --brand-primary/--brand-primary-dark/-light a
     partir da cor Primary configurada em Aparência, com um bloco ".dark"
     próprio para o modo escuro (fundo, cards e itens da sidebar).
+    --brand-text é a cor de destaque para TEXTO e ícones: igual à primária no
+    claro e um verde claro legível no escuro (a primária some sobre fundo escuro).
     Descobre aqui qual item de config/sidebar.php corresponde à página atual
     (a rota do item ou uma rota filha, ou os padrões de "match" do item): o
     menu lateral destaca esse item e, sem $title, o rótulo dele vira o título da
@@ -30,6 +32,9 @@
         $darkBody = \App\Models\SiteSetting::darkBodyBgFor($brand->primary_color);
         $darkElevated = \App\Models\SiteSetting::darkElevatedBgFor($brand->primary_color);
         $darkHover = \App\Models\SiteSetting::darkHoverBgFor($brand->primary_color);
+        // Mesmo verde do item ativo do menu do admin: no modo escuro ele é o verde de TODO
+        // o site (botões, cabeçalho, ícones) e do item ativo do menu, igual no admin.
+        $darkFill = \App\Models\SiteSetting::darkActiveHighlightBgFor($brand->primary_color);
     @endphp
     <style>
         :root {
@@ -37,6 +42,7 @@
             --brand-primary-dark: {{ $brand->primaryHoverColor() }};
             --brand-primary-light: {{ $brand->primaryLightColor() }};
             --sidebar-active-bg: {{ \App\Models\SiteSetting::lightActiveHighlightBgFor($brand->primary_color) }};
+            --brand-text: var(--brand-primary);
             --focus-ring: var(--brand-primary);
         }
         /* No escuro, o item ativo usa o mesmo matiz da cor escolhida, só
@@ -56,9 +62,11 @@
            aqui essa regra perderia pro ":root" do app.css (carregado
            depois) sempre que ambos baterem no mesmo elemento <html>. */
         html.dark {
+            --brand-primary: {{ $darkFill }};
             --brand-primary-dark: {{ $brand->darkActiveTextColor() }};
             --brand-primary-light: {{ $brand->darkActiveBgColor() }};
-            --sidebar-active-bg: {{ $brand->darkActiveBgColor() }};
+            --sidebar-active-bg: {{ $darkFill }};
+            --brand-text: {{ $brand->darkActiveTextColor() }};
             --bg-base: {{ $darkBody }};
             --bg-surface: {{ $darkSurface }};
             --bg-elevated: {{ $darkElevated }};

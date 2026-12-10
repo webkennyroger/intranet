@@ -120,7 +120,7 @@
                                     @endcanany
                                 </td>
                                 <td class="px-6 py-3">
-                                    <a @if ($document->url()) href="{{ $document->url() }}" target="_blank" rel="noopener" @endif class="inline-flex items-center gap-2 text-emerald-700 hover:underline">
+                                    <a @if ($document->url()) href="{{ $document->url() }}" target="_blank" rel="noopener" @endif class="inline-flex items-center gap-2 text-(--admin-text) hover:underline">
                                         <span class="w-7 h-7 inline-flex items-center justify-center rounded-lg shrink-0 {{ $document->iconClasses()['bg'] }}">
                                             <i class="fa-solid fa-{{ $document->icon() }} text-xs {{ $document->iconClasses()['text'] }}"></i>
                                         </span>
@@ -178,7 +178,7 @@
                     <i class="fa-solid fa-file-lines text-white"></i>
                 </span>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Documentos</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Documentos</span>
                     <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingDocument ? 'Editar documento' : 'Novo documento' }}</p>
                 </div>
             </div>

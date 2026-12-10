@@ -41,7 +41,7 @@
     @if ($search !== '')
         <div class="ui-card flex items-center justify-between px-4 py-2.5 text-sm text-slate-500 dark:text-(--text-secondary)">
             <span>Filtro aplicado — {{ $this->processes->total() }} {{ $this->processes->total() === 1 ? 'resultado' : 'resultados' }}</span>
-            <button type="button" wire:click="clearFilters" class="font-semibold hover:underline" style="color: var(--brand-primary, #0C4A34);">Limpar filtro</button>
+            <button type="button" wire:click="clearFilters" class="font-semibold hover:underline" style="color: var(--brand-text, #0C4A34);">Limpar filtro</button>
         </div>
     @endif
 
@@ -62,10 +62,10 @@
                 <table class="w-full text-sm">
                     <thead>
                         <tr style="background-color: var(--bg-elevated); border-bottom: 1px solid var(--border-color);">
-                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider whitespace-nowrap" style="color: var(--text-secondary);"><i class="fa-solid fa-hashtag mr-1.5" style="color: var(--brand-primary, #0C4A34);"></i>Processo SEI</th>
-                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);"><i class="fa-solid fa-file-lines mr-1.5" style="color: var(--brand-primary, #0C4A34);"></i>Assunto</th>
-                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider whitespace-nowrap" style="color: var(--text-secondary);"><i class="fa-solid fa-user mr-1.5" style="color: var(--brand-primary, #0C4A34);"></i>Relator/Atribuído</th>
-                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider whitespace-nowrap" style="color: var(--text-secondary);"><i class="fa-solid fa-user-group mr-1.5" style="color: var(--brand-primary, #0C4A34);"></i>Interessado</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider whitespace-nowrap" style="color: var(--text-secondary);"><i class="fa-solid fa-hashtag mr-1.5" style="color: var(--brand-text, #0C4A34);"></i>Processo SEI</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);"><i class="fa-solid fa-file-lines mr-1.5" style="color: var(--brand-text, #0C4A34);"></i>Assunto</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider whitespace-nowrap" style="color: var(--text-secondary);"><i class="fa-solid fa-user mr-1.5" style="color: var(--brand-text, #0C4A34);"></i>Relator/Atribuído</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider whitespace-nowrap" style="color: var(--text-secondary);"><i class="fa-solid fa-user-group mr-1.5" style="color: var(--brand-text, #0C4A34);"></i>Interessado</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -74,7 +74,7 @@
                                 <td class="relative px-4 py-3 whitespace-nowrap">
                                     <span class="absolute left-0 top-0 bottom-0 w-0.5 scale-y-0 group-hover:scale-y-100 transition-transform" style="background-color: var(--brand-primary, #0C4A34);"></span>
                                     @if ($process->external_url)
-                                        <a href="{{ $process->external_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition hover:brightness-95" style="background-color: var(--brand-primary-light, #0C4A341a); color: var(--brand-primary, #0C4A34);">
+                                        <a href="{{ $process->external_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition hover:brightness-95" style="background-color: var(--brand-primary-light, #0C4A341a); color: var(--brand-text, #0C4A34);">
                                             {{ $process->sei_number }}
                                             <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
                                         </a>

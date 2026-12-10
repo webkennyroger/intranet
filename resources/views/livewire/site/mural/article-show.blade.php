@@ -41,7 +41,7 @@
                             <i class="fa-regular fa-comment"></i> {{ $comments->count() + $comments->sum(fn ($comment) => $comment->replies->count()) }}
                         </span>
                         <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold" />
-                        <button wire:click="toggleLike" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->isLikedBy(auth()->user()) ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
+                        <button wire:click="toggleLike" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->isLikedBy(auth()->user()) ? 'text-(--brand-text)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
                             <i class="fa-{{ $article->isLikedBy(auth()->user()) ? 'solid' : 'regular' }} fa-heart"></i>
                             <span>{{ $article->likedByUsers()->count() }}</span>
                         </button>
@@ -79,7 +79,7 @@
                             @endphp
 
                             @if ($isTextLink)
-                                <a href="{{ $field['value'] }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold uppercase bg-(--brand-primary)/10 text-(--brand-primary) hover:bg-(--brand-primary)/20 transition">
+                                <a href="{{ $field['value'] }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold uppercase bg-(--brand-primary)/10 text-(--brand-text) hover:bg-(--brand-primary)/20 transition">
                                     <i class="fa-solid fa-{{ \App\Models\Article::fileIconForPath($field['value']) }}"></i>
                                     {{ $field['label'] }}
                                 </a>
@@ -211,14 +211,14 @@
                                         @endif
                                     </div>
                                     <div class="min-w-0 flex-1 space-y-1.5 pt-0.5">
-                                        <p class="text-sm font-bold text-slate-700 dark:text-(--text-primary) line-clamp-2 leading-snug group-hover:text-(--brand-primary) transition">{{ $related->title }}</p>
+                                        <p class="text-sm font-bold text-slate-700 dark:text-(--text-primary) line-clamp-2 leading-snug group-hover:text-(--brand-text) transition">{{ $related->title }}</p>
                                         <div class="flex items-center gap-2 text-[10px] text-slate-500 dark:text-(--text-muted)">
                                             <span class="inline-flex items-center gap-1">
                                                 <span class="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0" style="background-color: var(--bg-elevated);"><i class="fa-solid fa-user text-[8px]"></i></span>
                                                 {{ $related->author->name }}
                                             </span>
                                             <span class="inline-flex items-center gap-1">
-                                                <span class="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0" style="background-color: var(--brand-primary-light, #0C4A341a); color: var(--brand-primary, #0C4A34);"><i class="fa-solid fa-calendar text-[8px]"></i></span>
+                                                <span class="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0" style="background-color: var(--brand-primary-light, #0C4A341a); color: var(--brand-text, #0C4A34);"><i class="fa-solid fa-calendar text-[8px]"></i></span>
                                                 {{ $related->published_at?->locale('pt_BR')->isoFormat('DD/MM/YYYY') }}
                                             </span>
                                         </div>

@@ -201,7 +201,7 @@ método novo no host.
                     class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-sm hover:bg-(--bg-hover)">
                     minúsculas
                     <svg x-show="detectTextCase() === 'lowercase'" class="w-3.5 h-3.5"
-                        style="color: var(--admin-primary, var(--brand-primary, #0C4A34));" fill="none"
+                        style="color: var(--admin-text, var(--brand-text, #0C4A34));" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
@@ -210,7 +210,7 @@ método novo no host.
                     class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-sm hover:bg-(--bg-hover)">
                     MAIÚSCULAS
                     <svg x-show="detectTextCase() === 'uppercase'" class="w-3.5 h-3.5"
-                        style="color: var(--admin-primary, var(--brand-primary, #0C4A34));" fill="none"
+                        style="color: var(--admin-text, var(--brand-text, #0C4A34));" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
@@ -219,7 +219,7 @@ método novo no host.
                     class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-sm hover:bg-(--bg-hover)">
                     Primeira Letra Maiúscula
                     <svg x-show="detectTextCase() === 'titlecase'" class="w-3.5 h-3.5"
-                        style="color: var(--admin-primary, var(--brand-primary, #0C4A34));" fill="none"
+                        style="color: var(--admin-text, var(--brand-text, #0C4A34));" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
@@ -364,7 +364,7 @@ método novo no host.
                             class="w-full flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-(--bg-hover) text-sm">
                             Parágrafo
                             <svg x-show="isActive('paragraph')" class="w-3.5 h-3.5"
-                                style="color: var(--admin-primary, var(--brand-primary, #0C4A34));" fill="none"
+                                style="color: var(--admin-text, var(--brand-text, #0C4A34));" fill="none"
                                 stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M5 13l4 4L19 7"></path>
@@ -375,7 +375,7 @@ método novo no host.
                             class="w-full flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-(--bg-hover) text-sm">
                             Citação
                             <svg x-show="isActive('blockquote')" class="w-3.5 h-3.5"
-                                style="color: var(--admin-primary, var(--brand-primary, #0C4A34));" fill="none"
+                                style="color: var(--admin-text, var(--brand-text, #0C4A34));" fill="none"
                                 stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M5 13l4 4L19 7"></path>
@@ -386,7 +386,7 @@ método novo no host.
                             class="w-full flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-(--bg-hover) text-sm">
                             Div
                             <svg x-show="isActive('div')" class="w-3.5 h-3.5"
-                                style="color: var(--admin-primary, var(--brand-primary, #0C4A34));" fill="none"
+                                style="color: var(--admin-text, var(--brand-text, #0C4A34));" fill="none"
                                 stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M5 13l4 4L19 7"></path>
@@ -397,7 +397,7 @@ método novo no host.
                             class="w-full flex items-center justify-between gap-2 px-3 py-1.5 hover:bg-(--bg-hover) text-sm">
                             Bloco de código
                             <svg x-show="isActive('codeBlock')" class="w-3.5 h-3.5"
-                                style="color: var(--admin-primary, var(--brand-primary, #0C4A34));" fill="none"
+                                style="color: var(--admin-text, var(--brand-text, #0C4A34));" fill="none"
                                 stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M5 13l4 4L19 7"></path>

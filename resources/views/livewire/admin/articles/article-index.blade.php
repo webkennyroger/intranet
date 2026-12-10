@@ -222,7 +222,7 @@
             @if ($this->search !== '' || $this->categoryId !== '' || $this->year !== '')
                 <div class="flex items-center justify-between rounded-xl px-4 py-2.5 text-sm" style="background-color: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-secondary);">
                     <span>Filtros aplicados — {{ $this->articles->total() }} {{ $this->articles->total() === 1 ? 'resultado' : 'resultados' }}</span>
-                    <button type="button" wire:click="clearFilters" class="font-semibold hover:underline" style="color: var(--admin-primary);">Limpar filtros</button>
+                    <button type="button" wire:click="clearFilters" class="font-semibold hover:underline" style="color: var(--admin-text);">Limpar filtros</button>
                 </div>
             @endif
 

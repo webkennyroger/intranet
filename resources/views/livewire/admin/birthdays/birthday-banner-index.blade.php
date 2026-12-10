@@ -92,7 +92,7 @@
                     <i class="fa-solid fa-cake-candles text-white"></i>
                 </span>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Aniversariantes</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Aniversariantes</span>
                     <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingBanner ? 'Editar banner' : 'Novo banner' }}</p>
                 </div>
             </div>

@@ -120,7 +120,7 @@ setas de navegação, loop, teclado (←/→/Esc) e swipe no touch.
                             @php $isActiveSource = $source === $stat['source']; @endphp
                             <button wire:click="$set('source', '{{ $stat['source'] }}')"
                                 class="w-full flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-lg text-left text-sm transition {{ $isActiveSource ? 'font-bold' : 'hover:bg-(--bg-hover)' }}"
-                                style="{{ $isActiveSource ? 'background-color: var(--admin-primary-light, color-mix(in srgb, var(--admin-primary) 14%, transparent)); color: var(--admin-primary);' : 'color: var(--text-secondary);' }}">
+                                style="{{ $isActiveSource ? 'background-color: var(--admin-primary-light, color-mix(in srgb, var(--admin-primary) 14%, transparent)); color: var(--admin-text);' : 'color: var(--text-secondary);' }}">
                                 <span class="truncate flex-1">{{ $stat['source'] }}</span>
                                 <span class="shrink-0 text-[11px] font-semibold opacity-70">{{ $stat['count'] }}</span>
                             </button>
@@ -592,7 +592,7 @@ setas de navegação, loop, teclado (←/→/Esc) e swipe no touch.
                     <i class="fa-solid fa-pen text-white"></i>
                 </span>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Biblioteca de Mídia</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Biblioteca de Mídia</span>
                     <p class="font-black text-base leading-snug" style="color: var(--text-primary);">Renomear arquivo</p>
                 </div>
             </div>
@@ -616,7 +616,7 @@ setas de navegação, loop, teclado (←/→/Esc) e swipe no touch.
                     <i class="fa-solid fa-file-lines text-white"></i>
                 </span>
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Biblioteca de Mídia</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Biblioteca de Mídia</span>
                     <p class="font-black text-base leading-snug truncate" style="color: var(--text-primary);" x-text="preview?.name"></p>
                 </div>
             </div>

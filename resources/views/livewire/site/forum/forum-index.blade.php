@@ -32,7 +32,7 @@
                         <span class="text-xs text-slate-500 dark:text-(--text-secondary)">por {{ $topic->author->name }} · {{ $topic->created_at->locale('pt_BR')->isoFormat('DD/MM/YYYY HH:mm') }}</span>
                     </div>
                     <div class="text-center shrink-0">
-                        <span class="block font-bold text-emerald-700">{{ $topic->replies_count }}</span>
+                        <span class="block font-bold text-(--brand-text)">{{ $topic->replies_count }}</span>
                         <span class="block text-[10px] text-slate-400 dark:text-(--text-muted) uppercase">respostas</span>
                     </div>
                 </a>

@@ -185,7 +185,7 @@
                         <i class="fa-solid fa-images text-white"></i>
                     </span>
                     <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Fotos</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Fotos</span>
                         <p class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $this->editingAlbum ? 'Editar álbum' : 'Novo álbum' }}</p>
                     </div>
                 </div>

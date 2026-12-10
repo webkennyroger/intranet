@@ -82,7 +82,7 @@
 
                         <div class="absolute top-2 right-2 z-10 flex items-center gap-1.5">
                             <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
-                            <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->is_liked ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
+                            <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-white dark:bg-(--bg-surface) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-50 dark:hover:bg-(--bg-hover) {{ $article->is_liked ? 'text-(--brand-text)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
                                 <i class="fa-{{ $article->is_liked ? 'solid' : 'regular' }} fa-heart"></i>
                                 <span>{{ $article->liked_by_users_count }}</span>
                             </button>
@@ -97,7 +97,7 @@
                             </span>
                         @endif
 
-                        <a href="{{ route('mural.show', $article) }}" class="font-bold text-sm text-slate-800 dark:text-(--text-primary) line-clamp-1 hover:text-(--brand-primary) transition block">
+                        <a href="{{ route('mural.show', $article) }}" class="font-bold text-sm text-slate-800 dark:text-(--text-primary) line-clamp-1 hover:text-(--brand-text) transition block">
                             {{ $article->title }}
                         </a>
 

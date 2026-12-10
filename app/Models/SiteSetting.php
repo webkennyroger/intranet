@@ -65,15 +65,20 @@ class SiteSetting extends Model
      * linear-gradient() color stop — one unsupported stop invalidates the
      * whole background value, so this avoids that failure mode entirely.
      *
+     * $baseColor troca a cor de partida do degradê (o modo escuro parte do
+     * verde do menu lateral em vez da primária); sem ele usa a primária.
+     *
      * @return array{0: string, 1: string, 2: string, 3: string}
      */
-    public function heroGradientStops(): array
+    public function heroGradientStops(?string $baseColor = null): array
     {
+        $baseColor ??= $this->primary_color;
+
         return [
-            $this->primary_color,
-            static::darken($this->primary_color, 0.92),
-            static::darken($this->primary_color, 0.85),
-            $this->primaryHoverColor(),
+            $baseColor,
+            static::darken($baseColor, 0.92),
+            static::darken($baseColor, 0.85),
+            static::darken($baseColor, 0.8),
         ];
     }
 

@@ -84,7 +84,7 @@
             @if ($search !== '' || $year !== '')
                 <div class="ui-card flex items-center justify-between px-4 py-2.5 text-sm text-slate-500 dark:text-(--text-secondary)">
                     <span>Filtros aplicados — {{ $this->articles->total() }} {{ $this->articles->total() === 1 ? 'resultado' : 'resultados' }}</span>
-                    <button type="button" wire:click="clearFilters" class="font-semibold hover:underline" style="color: var(--brand-primary, #0C4A34);">Limpar filtros</button>
+                    <button type="button" wire:click="clearFilters" class="font-semibold hover:underline" style="color: var(--brand-text, #0C4A34);">Limpar filtros</button>
                 </div>
             @endif
 
@@ -115,7 +115,7 @@
                                 </span>
                             @endif
 
-                            <a href="{{ route('mural.show', $article) }}" class="font-bold text-slate-800 dark:text-(--text-primary) hover:text-(--brand-primary) transition block">
+                            <a href="{{ route('mural.show', $article) }}" class="font-bold text-slate-800 dark:text-(--text-primary) hover:text-(--brand-text) transition block">
                                 {{ $article->title }}
                             </a>
 
@@ -124,7 +124,7 @@
                                 <span>|</span>
                                 <x-ui.view-count :count="$article->views_count" class="rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold text-slate-500 dark:text-(--text-secondary)" />
                                 <span>|</span>
-                                <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->is_liked ? 'text-(--brand-primary)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
+                                <button type="button" wire:click="toggleLike({{ $article->id }})" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-3 py-1.5 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $article->is_liked ? 'text-(--brand-text)' : 'text-slate-500 dark:text-(--text-secondary)' }}">
                                     <i class="fa-{{ $article->is_liked ? 'solid' : 'regular' }} fa-heart"></i>
                                     <span>{{ $article->liked_by_users_count }}</span>
                                 </button>
@@ -134,7 +134,7 @@
 
                             <p class="text-sm text-slate-600 dark:text-(--text-secondary) line-clamp-2">{{ $article->excerpt }}</p>
 
-                            <a href="{{ route('mural.show', $article) }}" class="text-sm font-semibold hover:underline inline-flex items-center gap-1" style="color: var(--brand-primary, #0C4A34);">
+                            <a href="{{ route('mural.show', $article) }}" class="text-sm font-semibold hover:underline inline-flex items-center gap-1" style="color: var(--brand-text, #0C4A34);">
                                 Ler notícia completa <i class="fa-solid fa-arrow-right text-[10px]"></i>
                             </a>
                         </div>

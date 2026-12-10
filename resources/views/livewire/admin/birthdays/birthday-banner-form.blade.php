@@ -12,7 +12,7 @@
 
     <!-- Imagem -->
     <div class="pt-4" style="border-top: 1px solid var(--border-color);">
-        <p class="text-[11px] font-bold uppercase tracking-wide mb-3" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">
+        <p class="text-[11px] font-bold uppercase tracking-wide mb-3" style="color: var(--admin-text, var(--brand-text, #0C4A34));">
             <i class="fa-solid fa-image mr-1.5"></i>Imagem
         </p>
 

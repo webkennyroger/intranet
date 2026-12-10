@@ -77,7 +77,7 @@
                             </a>
                             <div class="ui-card relative z-10 -mt-8 grow p-4 transition-shadow hover:shadow-lg">
                                 <div>
-                                    <a href="{{ route('photos.show', $album) }}" class="text-sm font-medium text-slate-700 dark:text-(--text-primary) line-clamp-1 hover:text-emerald-600">{{ $album->title }}</a>
+                                    <a href="{{ route('photos.show', $album) }}" class="text-sm font-medium text-slate-700 dark:text-(--text-primary) line-clamp-1 hover:text-(--brand-text)">{{ $album->title }}</a>
                                 </div>
                                 <p class="mt-2 grow text-xs text-slate-500 dark:text-(--text-secondary) line-clamp-3">{{ $album->description ?: 'Sem descrição.' }}</p>
                                 <div class="mt-4 flex items-center justify-between">
@@ -90,7 +90,7 @@
                                         <button
                                             type="button"
                                             wire:click="toggleAlbumLike({{ $album->id }})"
-                                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $album->liked_by_me ? 'text-emerald-600' : 'text-slate-500 dark:text-(--text-secondary)' }}"
+                                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) px-2.5 py-1 text-xs font-bold transition hover:bg-slate-100 dark:hover:bg-(--bg-elevated) {{ $album->liked_by_me ? 'text-(--brand-text)' : 'text-slate-500 dark:text-(--text-secondary)' }}"
                                         >
                                             <i class="fa-{{ $album->liked_by_me ? 'solid' : 'regular' }} fa-heart"></i>
                                             <span>{{ $album->liked_by_users_count }}</span>
@@ -138,7 +138,7 @@
                                 aria-label="Reproduzir vídeo: {{ $video->title }}"
                             >
                                 <span class="w-14 h-14 rounded-full bg-white flex items-center justify-center shadow-lg group-hover:scale-110 transition">
-                                    <i class="fa-solid fa-play text-emerald-700"></i>
+                                    <i class="fa-solid fa-play text-(--brand-text)"></i>
                                 </span>
                             </button>
 

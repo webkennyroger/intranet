@@ -14,7 +14,7 @@
         </h3>
         <div class="flex flex-wrap gap-2">
             @foreach ($tags as $tag)
-                <a href="{{ route('mural.tag', $tag) }}" class="rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide transition hover:border-(--brand-primary) hover:text-(--brand-primary)" style="border-color: var(--border-color); color: var(--text-secondary);">{{ $tag }}</a>
+                <a href="{{ route('mural.tag', $tag) }}" class="rounded-lg border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide transition hover:border-(--brand-text) hover:text-(--brand-text)" style="border-color: var(--border-color); color: var(--text-secondary);">{{ $tag }}</a>
             @endforeach
         </div>
     </div>

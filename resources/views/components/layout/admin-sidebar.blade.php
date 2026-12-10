@@ -49,7 +49,7 @@
         style="background-color: var(--bg-surface); color: var(--text-primary);"
     >
         <div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style="background-color: var(--admin-primary-light);">
-            <i class="fa-solid fa-user-shield" style="color: var(--admin-primary);"></i>
+            <i class="fa-solid fa-user-shield" style="color: var(--admin-text);"></i>
         </div>
         <span class="font-extrabold text-sm uppercase tracking-wider whitespace-nowrap pl-3"
             style="border-left: 1px solid var(--border-color);"

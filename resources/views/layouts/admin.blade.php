@@ -4,8 +4,10 @@
     Monta as variáveis CSS derivadas da cor de destaque salva em Aparência
     (SiteSetting::primary_color) — --admin-primary e o par de realce do item
     ativo do menu — tanto para o modo claro quanto para o bloco ".dark" do
-    modo escuro. Fundo do menu, da barra superior e cor do texto são fixos
-    (tokens --bg-surface e --text-primary do app.css).
+    modo escuro. --admin-text é a cor de destaque para TEXTO e ícones: igual à
+    primária no claro e um verde claro legível no escuro. Fundo do menu, da
+    barra superior e cor do texto são fixos (tokens --bg-surface e
+    --text-primary do app.css).
     Descobre aqui qual item de config/admin_sidebar.php corresponde à página
     atual (a rota do item ou uma rota filha, ou os padrões de "match" do item)
     para o menu lateral destacá-lo.
@@ -33,6 +35,10 @@
         // da cor de destaque + texto no tom escuro dela.
         $sidebarActiveBg = $appearance->primaryLightColor();
         $sidebarActiveText = $appearance->primaryHoverColor();
+        // No modo escuro o verde do item ativo do menu vira o verde de TODO o admin
+        // (botões, ícones, cabeçalhos, banner): a primária pura destoava dele.
+        $darkFill = \App\Models\SiteSetting::darkActiveHighlightBgFor($appearance->primary_color);
+        [$heroStop0, $heroStop35, $heroStop65, $heroStop100] = $appearance->heroGradientStops($darkFill);
     @endphp
     <!-- Variáveis CSS de Aparência -->
     <style>
@@ -42,6 +48,7 @@
             --admin-primary-light: {{ $appearance->primaryLightColor() }};
             --admin-sidebar-active-bg: {{ $sidebarActiveBg }};
             --admin-sidebar-active-text: {{ $sidebarActiveText }};
+            --admin-text: var(--admin-primary);
             --focus-ring: var(--admin-primary);
         }
         /* "html.dark" (não só ".dark") de propósito: --bg-base/-surface/-card/
@@ -50,10 +57,13 @@
            especificidade, então sem o "html" extra aqui essa regra perderia
            pro ":root" do app.css (carregado depois pelo Vite). */
         html.dark {
+            --admin-primary: {{ $darkFill }};
+            --admin-hero: linear-gradient(135deg, {{ $heroStop0 }} 0%, {{ $heroStop35 }} 35%, {{ $heroStop65 }} 65%, {{ $heroStop100 }} 100%);
             --admin-primary-dark: {{ $appearance->darkActiveTextColor() }};
             --admin-primary-light: {{ $appearance->darkActiveBgColor() }};
-            --admin-sidebar-active-bg: {{ \App\Models\SiteSetting::darkActiveHighlightBgFor($appearance->primary_color) }};
+            --admin-sidebar-active-bg: {{ $darkFill }};
             --admin-sidebar-active-text: {{ $appearance->darkActiveTextColor() }};
+            --admin-text: {{ $appearance->darkActiveTextColor() }};
             --bg-base: {{ $darkBody }};
             --bg-surface: {{ $darkSurface }};
             --bg-elevated: {{ $darkElevated }};

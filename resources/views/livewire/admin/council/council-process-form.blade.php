@@ -12,7 +12,7 @@
 
     <!-- Pessoas envolvidas -->
     <div class="pt-4" style="border-top: 1px solid var(--border-color);">
-        <p class="text-[11px] font-bold uppercase tracking-wide mb-3" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">
+        <p class="text-[11px] font-bold uppercase tracking-wide mb-3" style="color: var(--admin-text, var(--brand-text, #0C4A34));">
             <i class="fa-solid fa-user-group mr-1.5"></i>Pessoas envolvidas
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -23,7 +23,7 @@
 
     <!-- Link externo -->
     <div class="pt-4" style="border-top: 1px solid var(--border-color);">
-        <p class="text-[11px] font-bold uppercase tracking-wide mb-3" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">
+        <p class="text-[11px] font-bold uppercase tracking-wide mb-3" style="color: var(--admin-text, var(--brand-text, #0C4A34));">
             <i class="fa-solid fa-link mr-1.5"></i>Link externo
         </p>
         <x-ui.input wire:model="externalUrl" type="url" label="Link do SEI (opcional)" placeholder="https://..." hint="Se preenchido, o número do processo abre esse link numa nova aba." />

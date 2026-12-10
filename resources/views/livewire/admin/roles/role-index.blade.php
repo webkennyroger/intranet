@@ -61,7 +61,7 @@
                     @unless (in_array($role->name, \App\Services\PermissionManager::BUILT_IN_ROLES, true))
                         <div class="flex items-center gap-2" @click.stop>
                             <x-ui.tooltip text="Editar">
-                                <button type="button" wire:click="editRole({{ $role->id }})" class="text-xs text-(--text-muted) hover:text-emerald-700">
+                                <button type="button" wire:click="editRole({{ $role->id }})" class="text-xs text-(--text-muted) hover:text-(--admin-text)">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
                             </x-ui.tooltip>
@@ -201,7 +201,7 @@
                         <i class="fa-solid fa-shield-halved text-white"></i>
                     </span>
                     <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-primary, var(--brand-primary, #0C4A34));">Papéis & Permissões</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wide" style="color: var(--admin-text, var(--brand-text, #0C4A34));">Papéis & Permissões</span>
                         <p id="role-form-title" class="font-black text-base leading-snug" style="color: var(--text-primary);">{{ $editingRoleId ? 'Editar papel' : 'Novo papel' }}</p>
                     </div>
                 </div>
