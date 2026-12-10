@@ -64,7 +64,8 @@ class HomeIndex extends Component
             ->take(12)
             ->get();
 
-        $upcomingEvents = Event::where('is_published', true)
+        $upcomingEvents = Event::with('category')
+            ->where('is_published', true)
             ->whereDate('starts_at', '>=', today())
             ->orderBy('starts_at')
             ->limit(8)

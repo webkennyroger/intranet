@@ -5,6 +5,7 @@ use App\Models\Article;
 use App\Models\BirthdayBanner;
 use App\Models\Category;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\Photo;
 use App\Models\PhotoAlbum;
 use App\Models\User;
@@ -178,6 +179,42 @@ test('liking an unpublished article or album via the home page is rejected', fun
 
     expect($draftArticle->isLikedBy($user))->toBeFalse()
         ->and($draftAlbum->isLikedBy($user))->toBeFalse();
+});
+
+test('clicking an event of the home carousel opens a modal with the details of that event', function () {
+    $category = EventCategory::factory()->create(['name' => 'Formação Continuada']);
+    $event = Event::factory()->create([
+        'title' => 'Seminário De Atualização',
+        'description' => 'Descrição completa do seminário para a modal.',
+        'location' => 'Auditório Central',
+        'event_category_id' => $category->id,
+        'starts_at' => now()->addDays(3),
+        'ends_at' => now()->addDays(3)->addHours(2),
+    ]);
+    $past = Event::factory()->create(['title' => 'Evento Que Já Passou', 'starts_at' => now()->subDays(5), 'ends_at' => now()->subDays(5)]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertSeeHtml("detail: 'event-{$event->id}'")
+        ->assertSeeHtml('aria-modal="true"')
+        ->assertSee('Descrição completa do seminário para a modal.')
+        ->assertSee('Auditório Central')
+        ->assertSee('Formação Continuada')
+        ->assertDontSeeHtml("detail: 'event-{$past->id}'");
+});
+
+test('the home page runs the same number of queries however many events it lists', function () {
+    $this->actingAs(User::factory()->create());
+    $category = EventCategory::factory()->create();
+    Event::factory()->count(2)->create(['event_category_id' => $category->id, 'starts_at' => now()->addDays(2), 'ends_at' => now()->addDays(2)]);
+    $this->get(route('inicio'));
+
+    $withFewEvents = homePageQueryCount();
+    Event::factory()->count(5)->create(['event_category_id' => EventCategory::factory(), 'starts_at' => now()->addDays(3), 'ends_at' => now()->addDays(3)]);
+    $withManyEvents = homePageQueryCount();
+
+    expect($withManyEvents)->toBe($withFewEvents);
 });
 
 test('the home page runs the same number of queries however many articles it lists', function () {
