@@ -22,7 +22,7 @@ class User extends Authenticatable
     use HasFactory, HasRoles, Notifiable, SoftDeletes;
 
     protected $fillable = [
-        'name', 'username', 'email', 'password', 'status', 'department', 'birth_date',
+        'name', 'username', 'email', 'password', 'status', 'department',
     ];
 
     protected $hidden = [
@@ -35,7 +35,6 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'status' => UserStatus::class,
-            'birth_date' => 'date',
             'last_login_at' => 'datetime',
         ];
     }

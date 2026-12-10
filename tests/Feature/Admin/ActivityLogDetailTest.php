@@ -109,10 +109,10 @@ test('escapes HTML inside the changed values', function () {
 
 test('shows the date fields as day/month/year in Portuguese', function () {
     openedActivityLogDetail([
-        'birth_date' => ['old' => '1990-05-17', 'new' => '1991-06-18'],
+        'event_date' => ['old' => '1990-05-17', 'new' => '1991-06-18'],
         'starts_at' => ['old' => '2026-11-10 09:00:00', 'new' => '2026-11-10 14:30:00'],
     ])
-        ->assertSeeHtmlInOrder(['Data de nascimento', '17/05/1990', '18/06/1991', 'Início', '10/11/2026 09:00', '10/11/2026 14:30'])
+        ->assertSeeHtmlInOrder(['Data do evento', '17/05/1990', '18/06/1991', 'Início', '10/11/2026 09:00', '10/11/2026 14:30'])
         ->assertDontSee('1990-05-17')
         ->assertDontSee('2026-11-10');
 });
@@ -120,8 +120,8 @@ test('shows the date fields as day/month/year in Portuguese', function () {
 test('shows the old ISO dates already saved in the log as local dates', function () {
     // Antes de o diff() normalizar as datas, o Carbon ia cru para o histórico e
     // virava ISO em UTC (meia-noite de Cuiabá = 04:00Z).
-    openedActivityLogDetail(['birth_date' => ['old' => '1990-05-17T04:00:00.000000Z', 'new' => '1990-05-18']])
-        ->assertSeeHtmlInOrder(['Data de nascimento', '17/05/1990', '18/05/1990'])
+    openedActivityLogDetail(['event_date' => ['old' => '1990-05-17T04:00:00.000000Z', 'new' => '1990-05-18']])
+        ->assertSeeHtmlInOrder(['Data do evento', '17/05/1990', '18/05/1990'])
         ->assertDontSee('04:00');
 });
 
@@ -146,7 +146,6 @@ test('labels every field the admin screens record in Portuguese', function (stri
 })->with([
     'author_id' => ['author_id', 'Autor'],
     'assigned_to' => ['assigned_to', 'Relator/Atribuído'],
-    'birth_date' => ['birth_date', 'Data de nascimento'],
     'cover_color' => ['cover_color', 'Cor da capa'],
     'cover_icon' => ['cover_icon', 'Ícone da capa'],
     'cover_image' => ['cover_image', 'Imagem de capa'],

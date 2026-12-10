@@ -60,7 +60,6 @@ class ActivityLog extends Model
         'username' => 'Usuário',
         'role' => 'Papel',
         'department' => 'Departamento',
-        'birth_date' => 'Data de nascimento',
         'status' => 'Status',
         'is_published' => 'Publicado',
         'is_active' => 'Ativo',
@@ -107,7 +106,6 @@ class ActivityLog extends Model
      * @var array<string, bool>
      */
     private const DATE_FIELDS = [
-        'birth_date' => false,
         'event_date' => false,
         'starts_at' => true,
         'ends_at' => true,

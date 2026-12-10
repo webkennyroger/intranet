@@ -24,7 +24,6 @@ class HomeContentSeeder extends Seeder
         $this->ensureArticles();
         $this->ensurePhotoAlbums();
         $this->ensureEvents();
-        $this->ensureBirthdays();
     }
 
     private function ensureArticles(): void
@@ -128,26 +127,5 @@ class HomeContentSeeder extends Seeder
             'ends_at' => Carbon::parse('next monday')->setTime(11, 0),
             'is_published' => true,
         ]);
-    }
-
-    private function ensureBirthdays(): void
-    {
-        if (User::whereNotNull('birth_date')->whereMonth('birth_date', now()->month)->count() > 0) {
-            return;
-        }
-
-        $byDay = [
-            3 => 2,
-            7 => 1,
-            14 => 3,
-            20 => 1,
-            28 => 2,
-        ];
-
-        foreach ($byDay as $day => $count) {
-            User::factory()->count($count)->create([
-                'birth_date' => now()->setDay(min($day, now()->daysInMonth))->format('Y-m-d'),
-            ]);
-        }
     }
 }

@@ -59,7 +59,7 @@ test('the birthdays page does not show an unpublished banner for the current mon
 });
 
 test('the birthdays page shows only the banner, with no list of people', function () {
-    User::factory()->create(['name' => 'Aniversariante de Junho', 'birth_date' => '1990-06-15']);
+    User::factory()->create(['name' => 'Aniversariante de Junho']);
 
     $this->actingAs(User::factory()->create())->get(route('birthdays.index'))
         ->assertOk()

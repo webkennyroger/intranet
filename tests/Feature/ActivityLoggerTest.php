@@ -6,6 +6,7 @@ use App\Models\CouncilProcess;
 use App\Models\DocumentCategory;
 use App\Models\Event;
 use App\Models\EventCategory;
+use App\Models\PhotoAlbum;
 use App\Models\TrainingCategory;
 use App\Models\User;
 use App\Services\ActivityLogger;
@@ -115,9 +116,9 @@ test('created gives the categories, folders and roles a readable name', function
 ]);
 
 test('diff sees a date and its text form as the same value', function () {
-    $user = User::factory()->create(['birth_date' => '1990-05-17']);
+    $album = PhotoAlbum::factory()->create(['event_date' => '1990-05-17']);
 
-    expect(ActivityLogger::diff($user, ['birth_date' => '1990-05-17']))->toBe([]);
+    expect(ActivityLogger::diff($album, ['event_date' => '1990-05-17']))->toBe([]);
 });
 
 test('diff sees a moment and its datetime-local text as the same value', function () {
@@ -133,9 +134,9 @@ test('diff sees two equal moments as the same value', function () {
 });
 
 test('diff records a changed date as plain text in the format of the new value', function () {
-    $user = User::factory()->create(['birth_date' => '1990-05-17']);
+    $album = PhotoAlbum::factory()->create(['event_date' => '1990-05-17']);
 
-    expect(ActivityLogger::diff($user, ['birth_date' => '1991-06-18']))->toBe(['birth_date' => ['old' => '1990-05-17', 'new' => '1991-06-18']]);
+    expect(ActivityLogger::diff($album, ['event_date' => '1991-06-18']))->toBe(['event_date' => ['old' => '1990-05-17', 'new' => '1991-06-18']]);
 });
 
 test('diff records a changed moment with date and time, never as a Carbon object', function (mixed $newValue) {
@@ -149,11 +150,11 @@ test('diff records a changed moment with date and time, never as a Carbon object
 ]);
 
 test('diff records a date that was filled in or cleared as plain text', function () {
-    $withoutDate = User::factory()->create(['birth_date' => null]);
-    $withDate = User::factory()->create(['birth_date' => '1990-05-17']);
+    $withoutDate = PhotoAlbum::factory()->create(['event_date' => null]);
+    $withDate = PhotoAlbum::factory()->create(['event_date' => '1990-05-17']);
 
-    expect(ActivityLogger::diff($withoutDate, ['birth_date' => '1991-06-18']))->toBe(['birth_date' => ['old' => null, 'new' => '1991-06-18']])
-        ->and(ActivityLogger::diff($withDate, ['birth_date' => null]))->toBe(['birth_date' => ['old' => '1990-05-17 00:00:00', 'new' => null]]);
+    expect(ActivityLogger::diff($withoutDate, ['event_date' => '1991-06-18']))->toBe(['event_date' => ['old' => null, 'new' => '1991-06-18']])
+        ->and(ActivityLogger::diff($withDate, ['event_date' => null]))->toBe(['event_date' => ['old' => '1990-05-17 00:00:00', 'new' => null]]);
 });
 
 test('diff sees the same moment written in another timezone as the same value', function () {

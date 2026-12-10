@@ -90,7 +90,7 @@ SQLite em `database/database.sqlite`. O schema vive em `database/schema/sqlite-s
 
 | Tabela / model | Observação |
 | --- | --- |
-| `users` (`User`) | soft delete, `status` (enum), `birth_date` alimenta Aniversariantes; e-mail e usuário únicos só entre contas não excluídas; papéis via spatie |
+| `users` (`User`) | soft delete, `status` (enum); e-mail e usuário únicos só entre contas não excluídas; papéis via spatie |
 | `articles` (`Article`) | Mural, Notícias e SOS DPEMT são a mesma tabela, separadas por categoria (`article_category`) |
 | `categories` | unificada por `type` (`article`, `document`, `training`, `event`); `Category`, `DocumentCategory`, `TrainingCategory` e `EventCategory` usam global scope por tipo; `mural`, `noticia` e `sos-dpemt` são categorias de sistema (não podem ser excluídas) |
 | `likes` | polimórfica (`likeable_type`/`likeable_id`/`user_id`) para artigos, álbuns e vídeos; morph map `article`, `photo_album`, `video` |
