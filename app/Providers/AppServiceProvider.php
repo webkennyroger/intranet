@@ -10,6 +10,7 @@ use App\Models\Video;
 use App\Services\SqliteUnicodeLike;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -37,6 +38,17 @@ class AppServiceProvider extends ServiceProvider
             'photo_album' => PhotoAlbum::class,
             'video' => Video::class,
         ]);
+
+        // O "php artisan serve" apaga do servidor embutido toda variável de ambiente fora de uma lista
+        // curta. No Windows, sem TEMP/TMP o PHP cai para C:\WINDOWS (sem permissão de gravação) e todo
+        // upload do Livewire falha com "unable to create a temporary file" (erro 422 no navegador).
+        ServeCommand::$passthroughVariables = array_values(array_unique([
+            ...ServeCommand::$passthroughVariables,
+            'TEMP',
+            'TMP',
+            'TMPDIR',
+            'USERPROFILE',
+        ]));
 
         // O Livewire só reaplica nas atualizações (/livewire/update) o middleware da rota que
         // conhece como "persistente". Sem isto, quem perde a permissão (ou o acesso ao painel)
