@@ -26,6 +26,7 @@ use App\Models\Document;
 use App\Models\ForumTopic;
 use App\Models\PhotoAlbum;
 use App\Models\Training;
+use App\Models\TrainingCategory;
 use App\Models\User;
 use App\Models\Video;
 use Livewire\Livewire;
@@ -138,7 +139,12 @@ dataset('real paginated components', function () {
         ]],
         'site trainings' => [[
             'component' => TrainingsIndex::class, 'role' => null, 'perPage' => 10,
-            'make' => fn (int $i) => Training::factory()->create(['title' => clampedLabel($i), 'is_published' => true, 'created_at' => now()->subMinutes($i)]),
+            'setup' => function (): Closure {
+                $category = TrainingCategory::factory()->create();
+
+                return fn (int $i) => Training::factory()->create(['title' => clampedLabel($i), 'is_published' => true, 'training_category_id' => $category->id, 'created_at' => now()->subMinutes($i)]);
+            },
+            'prepare' => fn ($component) => $component->call('selectCategory', TrainingCategory::value('id')),
         ]],
     ];
 });

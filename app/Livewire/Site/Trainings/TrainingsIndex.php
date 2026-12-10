@@ -5,39 +5,21 @@ namespace App\Livewire\Site\Trainings;
 use App\Livewire\Concerns\ClampsPagination;
 use App\Models\Training;
 use App\Models\TrainingCategory;
-use App\Services\LikeSearch;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Página de capacitações: lista os cursos/treinamentos publicados, com
- * busca por palavra-chave, filtro por pasta/categoria e por período,
- * mesmo padrão de busca e paginação da página de Documentos.
+ * Página de capacitações: mostra só as pastas (categorias); ao escolher uma,
+ * lista os cursos/treinamentos publicados dela, paginados como na página de
+ * Documentos. Escolher a mesma pasta de novo fecha a lista.
  */
 class TrainingsIndex extends Component
 {
     use ClampsPagination;
     use WithPagination;
 
-    public string $search = '';
-
     public string $categoryId = '';
-
-    public string $period = '';
-
-    public function updated(string $property): void
-    {
-        if (in_array($property, ['search', 'categoryId', 'period'], true)) {
-            $this->resetPage();
-        }
-    }
-
-    public function clearFilters(): void
-    {
-        $this->reset('search', 'categoryId', 'period');
-        $this->resetPage();
-    }
 
     public function selectCategory(int $categoryId): void
     {
@@ -53,28 +35,9 @@ class TrainingsIndex extends Component
     #[Computed]
     public function trainings()
     {
-        $query = Training::with('category')->where('is_published', true);
-
-        if ($this->search !== '') {
-            LikeSearch::apply($query, ['title', 'description'], $this->search);
-        }
-
-        if ($this->categoryId !== '') {
-            $query->where('training_category_id', $this->categoryId);
-        }
-
-        if ($this->period !== '') {
-            $from = match ($this->period) {
-                '7d' => now()->subDays(7),
-                '30d' => now()->subDays(30),
-                'year' => now()->startOfYear(),
-                default => null,
-            };
-
-            if ($from) {
-                $query->where('created_at', '>=', $from);
-            }
-        }
+        $query = Training::with('category')
+            ->where('is_published', true)
+            ->where('training_category_id', $this->categoryId);
 
         return $this->paginateClamped($query->latest());
     }

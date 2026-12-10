@@ -10,7 +10,6 @@ use App\Livewire\Site\Documents\DocumentsIndex;
 use App\Livewire\Site\Mural\MuralIndex;
 use App\Livewire\Site\Noticias\NoticiasIndex;
 use App\Livewire\Site\Sos\SosIndex;
-use App\Livewire\Site\Trainings\TrainingsIndex;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\Document;
@@ -103,12 +102,6 @@ test('a busca de Documentos do site trata % e _ como texto', function () {
     actingAsRole('Defensor');
 
     assertSearchIsLiteral(DocumentsIndex::class, 'documents', fn (string $title) => Document::factory()->create(['title' => $title, 'is_published' => true]));
-});
-
-test('a busca de Capacitações do site trata % e _ como texto', function () {
-    actingAsRole('Defensor');
-
-    assertSearchIsLiteral(TrainingsIndex::class, 'trainings', fn (string $title) => Training::factory()->create(['title' => $title, 'is_published' => true]));
 });
 
 test('a busca do Mural trata % e _ como texto', function () {

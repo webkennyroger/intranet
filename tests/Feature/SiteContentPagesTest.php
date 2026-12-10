@@ -1,10 +1,12 @@
 <?php
 
 use App\Livewire\Site\Photos\PhotoAlbumShow;
+use App\Livewire\Site\Trainings\TrainingsIndex;
 use App\Models\Document;
 use App\Models\Event;
 use App\Models\PhotoAlbum;
 use App\Models\Training;
+use App\Models\TrainingCategory;
 use App\Models\User;
 use App\Models\Video;
 use Livewire\Livewire;
@@ -85,11 +87,14 @@ test('the events page only shows published events', function () {
 
 test('the trainings page only shows published trainings', function () {
     $user = User::factory()->create();
-    Training::factory()->create(['title' => 'Curso Público', 'is_published' => true]);
-    Training::factory()->create(['title' => 'Curso Rascunho', 'is_published' => false]);
+    $category = TrainingCategory::factory()->create();
+    Training::factory()->create(['title' => 'Curso Público', 'is_published' => true, 'training_category_id' => $category->id]);
+    Training::factory()->create(['title' => 'Curso Rascunho', 'is_published' => false, 'training_category_id' => $category->id]);
 
-    $this->actingAs($user)->get(route('trainings.index'))
-        ->assertOk()
+    $this->actingAs($user);
+
+    Livewire::test(TrainingsIndex::class)
+        ->call('selectCategory', $category->id)
         ->assertSee('Curso Público')
         ->assertDontSee('Curso Rascunho');
 });

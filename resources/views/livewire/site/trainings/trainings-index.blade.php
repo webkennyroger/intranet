@@ -1,94 +1,46 @@
 {{--
     Tela de Capacitações.
-    São poucas pastas (Treinamento, Curso e as que o admin criar), então em
-    vez da fileira densa de ladrilhos pequenos (como em Documentos), elas
-    aparecem como cards grandes de seleção, lado a lado — com busca e filtro
-    de período abaixo e uma grade de cursos em cards compactos (ícone na cor
-    da pasta, pasta e título); os detalhes (descrição, carga horária, data e
-    links de acesso) abrem num modal ao clicar no card.
+    A página abre limpa, só com as pastas (Treinamento, Curso e as que o admin
+    criar) como abas compactas. Ao clicar numa aba, a grade de capacitações
+    daquela pasta aparece abaixo (cards compactos com ícone na cor da pasta e
+    título); clicar na mesma aba de novo fecha a lista. Os detalhes (descrição,
+    carga horária, data e links de acesso) abrem num modal ao clicar no card.
 --}}
 <div class="mx-auto space-y-4">
     <!-- Cabeçalho da página -->
     <x-site.page-header icon="graduation-cap" title="Capacitações" subtitle="Cursos e treinamentos disponíveis para os servidores." />
 
-    <!-- Pastas: cards grandes de seleção -->
+    <!-- Pastas: abas compactas de seleção -->
     @if ($categories->isNotEmpty())
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             @foreach ($categories as $category)
                 @php $isSelected = (string) $categoryId === (string) $category->id; @endphp
                 <button
                     type="button"
                     wire:key="training-folder-{{ $category->id }}"
                     wire:click="selectCategory({{ $category->id }})"
-                    class="ui-card group relative overflow-hidden p-5 flex items-center gap-4 text-left transition hover:-translate-y-0.5 hover:shadow-lg {{ $isSelected ? 'shadow-md' : '' }}"
+                    aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
+                    class="ui-card group flex items-center gap-3 px-4 py-3 text-left transition hover:-translate-y-0.5 hover:shadow-md {{ $isSelected ? 'shadow-md' : '' }}"
                     style="background-color: {{ $isSelected ? $category->color : 'var(--bg-card)' }};"
                 >
-                    <span class="absolute left-0 right-0 top-0 h-1.5 transition-transform {{ $isSelected ? '' : 'scale-x-0 group-hover:scale-x-100' }}" style="background-color: {{ $isSelected ? 'rgba(255,255,255,0.5)' : $category->color }};"></span>
-
-                    <span class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition group-hover:scale-105" style="background-color: {{ $isSelected ? 'rgba(255,255,255,0.2)' : $category->lightColor() }};">
-                        <i class="fa-solid fa-{{ $category->icon }} text-2xl" style="color: {{ $isSelected ? '#fff' : $category->color }};"></i>
+                    <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition group-hover:scale-105" style="background-color: {{ $isSelected ? 'rgba(255,255,255,0.2)' : $category->lightColor() }};">
+                        <i class="fa-solid fa-{{ $category->icon }}" style="color: {{ $isSelected ? '#fff' : $category->color }};"></i>
                     </span>
-                    <div class="min-w-0">
-                        <span class="font-bold text-base block {{ $isSelected ? 'text-white' : '' }}" @if (! $isSelected) style="color: var(--text-primary);" @endif>{{ $category->name }}</span>
-                        <span class="text-xs block mt-0.5 {{ $isSelected ? 'text-white/80' : '' }}" @if (! $isSelected) style="color: var(--text-muted);" @endif>{{ $category->trainings_count }} {{ $category->trainings_count === 1 ? 'capacitação' : 'capacitações' }}</span>
-                    </div>
-                    @if ($isSelected)
-                        <i class="fa-solid fa-circle-check absolute top-4 right-4 text-white/90"></i>
-                    @endif
+                    <span class="min-w-0">
+                        <span class="font-bold text-sm block truncate {{ $isSelected ? 'text-white' : '' }}" @if (! $isSelected) style="color: var(--text-primary);" @endif>{{ $category->name }}</span>
+                        <span class="text-xs block {{ $isSelected ? 'text-white/80' : '' }}" @if (! $isSelected) style="color: var(--text-muted);" @endif>{{ $category->trainings_count }} {{ $category->trainings_count === 1 ? 'capacitação' : 'capacitações' }}</span>
+                    </span>
                 </button>
             @endforeach
         </div>
     @endif
 
-    <!-- Filtros e busca -->
-    <div class="ui-card p-5 sm:p-6">
-        @if ($search !== '' || $categoryId !== '' || $period !== '')
-            <div class="flex justify-end mb-3 -mt-1">
-                <button type="button" wire:click="clearFilters" class="flex items-center gap-1.5 text-xs font-semibold text-slate-400 dark:text-(--text-muted) hover:text-rose-600 transition">
-                    <i class="fa-solid fa-xmark"></i>
-                    Limpar filtros
-                </button>
-            </div>
-        @endif
-
-        <div class="flex flex-col md:flex-row md:items-center gap-3">
-            <div class="relative flex-1">
-                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400 dark:text-(--text-muted)"></i>
-                <input
-                    type="text"
-                    wire:model.live.debounce.400ms="search"
-                    placeholder="Buscar por palavra-chave..."
-                    class="w-full rounded-full pl-11 pr-4 py-3 text-sm border border-slate-200 dark:border-(--border-color) bg-slate-50 dark:bg-(--bg-hover) dark:text-(--text-primary) focus:bg-white dark:focus:bg-(--bg-input) focus:outline-none focus:ring-2 focus:ring-(--focus-ring)/40 focus:border-(--focus-ring) transition-all duration-200"
-                />
-            </div>
-
-            <div class="flex items-center gap-3">
-                <div class="relative shrink-0">
-                    <i class="fa-solid fa-calendar-days absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400 dark:text-(--text-muted) pointer-events-none z-10"></i>
-                    <x-ui.select wire:model.live="period" placeholder="Período" class="rounded-full! pl-11! pr-8! py-3! border-slate-200! dark:border-(--border-color)! bg-slate-50! dark:bg-(--bg-hover)! dark:text-(--text-primary)! w-44">
-                        <option value="7d">Últimos 7 dias</option>
-                        <option value="30d">Últimos 30 dias</option>
-                        <option value="year">Este ano</option>
-                    </x-ui.select>
-                </div>
-
-                <button
-                    type="button"
-                    wire:click="$refresh"
-                    class="inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white shadow-sm hover:brightness-110 active:brightness-95 transition shrink-0"
-                    style="background-color: var(--brand-primary, #0C4A34);"
-                >
-                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                    <span>Buscar</span>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    {{-- Grade de capacitações — isolada num island: buscar, filtrar por
-         período/pasta e paginar só atualizam esta região. --}}
+    {{-- Grade de capacitações — isolada num island: escolher a pasta e
+         paginar só atualizam esta região. Sem pasta escolhida, não lista nada. --}}
     @island(name: 'trainings-grid', always: true)
-    @if ($this->trainings->isEmpty())
+    @if ($categoryId === '')
+        <p class="text-center text-sm py-2" style="color: var(--text-muted);">Escolha uma categoria acima para ver as capacitações.</p>
+    @elseif ($this->trainings->isEmpty())
         <!-- Estado vazio -->
         <div class="ui-card p-12 text-center text-slate-500 dark:text-(--text-secondary)">
             Nenhuma capacitação encontrada.
