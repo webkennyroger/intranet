@@ -34,7 +34,6 @@
            padrão no ":root" do app.css, que carrega depois e, com a mesma especificidade,
            venceria. */
         html.dark {
-            --brand-primary: {{ \App\Models\SiteSetting::darkActiveHighlightBgFor($brand->primary_color) }};
             --brand-primary-dark: {{ $brand->darkActiveTextColor() }};
             --brand-primary-light: {{ $brand->darkActiveBgColor() }};
             --bg-base: {{ $darkBody }};

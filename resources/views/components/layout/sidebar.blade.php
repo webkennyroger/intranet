@@ -69,12 +69,12 @@
                                     @if ($isActive) aria-current="page" @endif
                                     :class="sidebarCollapsed ? 'lg:flex-col lg:gap-1 lg:justify-center lg:px-2 lg:py-2 lg:text-center' : ''"
                                     class="{{ $isActive ? 'sidebar-muted-bg' : 'sidebar-nav-item' }} flex flex-row items-center gap-3 px-3 py-2 rounded font-medium transition {{ $isActive ? 'font-semibold' : 'text-slate-600 hover:bg-slate-100 dark:text-(--text-primary)' }}"
-                                    @if ($isActive) style="background-color: var(--sidebar-active-bg); color: var(--brand-primary-dark);" @endif
+                                    @if ($isActive) style="background-color: var(--sidebar-active-bg); color: var(--sidebar-active-text, var(--brand-primary-dark));" @endif
                                 >
                                     <i
                                         class="fa-solid fa-{{ $item['icon'] }} text-center shrink-0 {{ $isActive ? '' : 'text-slate-400 dark:text-(--text-secondary)' }}"
                                         :class="sidebarCollapsed ? '' : 'w-4'"
-                                        @if ($isActive) style="color: var(--brand-primary-dark);" @endif
+                                        @if ($isActive) style="color: var(--sidebar-active-text, var(--brand-primary-dark));" @endif
                                     ></i>
                                     <span :class="sidebarCollapsed ? 'lg:text-[11px] lg:leading-tight' : ''">{{ $item['label'] }}</span>
                                 </a>

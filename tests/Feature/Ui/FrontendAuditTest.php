@@ -105,33 +105,33 @@ test('the text accent colour turns into the readable light green in the dark the
         ->assertSee("--admin-text: {$dark};", false);
 });
 
-test('the site uses the same green as the admin menu for every accent in the dark theme', function () {
-    $setting = SiteSetting::current();
-    $fill = SiteSetting::darkActiveHighlightBgFor($setting->primary_color);
+/** Corpo do bloco "html.dark { ... }" do <style> que os layouts montam com as variáveis de cor. */
+function darkThemeVariables(string $html): string
+{
+    preg_match('/html\.dark \{(.*?)\}/s', $html, $match);
 
-    $this->actingAs(User::factory()->create())->get(route('inicio'))
-        ->assertSee("--brand-primary: {$fill};", false)
-        ->assertSee("--sidebar-active-bg: {$fill};", false)
-        ->assertSee("--brand-primary: {$setting->primary_color};", false);
+    return $match[1] ?? '';
+}
+
+test('the dark theme keeps the configured primary colour for fills and uses it on the active menu item', function () {
+    $primary = SiteSetting::current()->primary_color;
+
+    $site = darkThemeVariables($this->actingAs(User::factory()->create())->get(route('inicio'))->getContent());
+
+    expect($site)->not->toMatch('/--brand-primary:/')
+        ->and($site)->toContain("--sidebar-active-bg: {$primary};")
+        ->and($site)->toContain('--sidebar-active-text: #fff;');
+
+    actingAsRole('Administrador');
+    $admin = darkThemeVariables($this->get(route('dashboard'))->getContent());
+
+    expect($admin)->not->toMatch('/--admin-primary:/')
+        ->and($admin)->toContain("--admin-sidebar-active-bg: {$primary};")
+        ->and($admin)->toContain('--admin-sidebar-active-text: #fff;');
 
     auth()->logout();
 
-    $this->get(route('login'))->assertSee("--brand-primary: {$fill};", false);
-});
-
-test('the admin uses the green of the active menu item for every accent in the dark theme', function () {
-    $setting = SiteSetting::current();
-    $fill = SiteSetting::darkActiveHighlightBgFor($setting->primary_color);
-    [$first, , , $last] = $setting->heroGradientStops($fill);
-
-    actingAsRole('Administrador');
-
-    $this->get(route('dashboard'))
-        ->assertSee("--admin-primary: {$fill};", false)
-        ->assertSee("--admin-sidebar-active-bg: {$fill};", false)
-        ->assertSee("--admin-hero: linear-gradient(135deg, {$first} 0%", false)
-        ->assertSee("{$last} 100%);", false)
-        ->assertSee("--admin-primary: {$setting->primary_color};", false);
+    expect(darkThemeVariables($this->get(route('login'))->getContent()))->not->toMatch('/--brand-primary:/');
 });
 
 // --- 3. FontAwesome servido pelo próprio site ----------------------------------

@@ -32,9 +32,6 @@
         $darkBody = \App\Models\SiteSetting::darkBodyBgFor($brand->primary_color);
         $darkElevated = \App\Models\SiteSetting::darkElevatedBgFor($brand->primary_color);
         $darkHover = \App\Models\SiteSetting::darkHoverBgFor($brand->primary_color);
-        // Mesmo verde do item ativo do menu do admin: no modo escuro ele é o verde de TODO
-        // o site (botões, cabeçalho, ícones) e do item ativo do menu, igual no admin.
-        $darkFill = \App\Models\SiteSetting::darkActiveHighlightBgFor($brand->primary_color);
     @endphp
     <style>
         :root {
@@ -43,6 +40,7 @@
             --brand-primary-light: {{ $brand->primaryLightColor() }};
             --sidebar-active-bg: {{ \App\Models\SiteSetting::lightActiveHighlightBgFor($brand->primary_color) }};
             --brand-text: var(--brand-primary);
+            --sidebar-active-text: var(--brand-primary-dark);
             --focus-ring: var(--brand-primary);
         }
         /* No escuro, o item ativo usa o mesmo matiz da cor escolhida, só
@@ -62,10 +60,10 @@
            aqui essa regra perderia pro ":root" do app.css (carregado
            depois) sempre que ambos baterem no mesmo elemento <html>. */
         html.dark {
-            --brand-primary: {{ $darkFill }};
             --brand-primary-dark: {{ $brand->darkActiveTextColor() }};
             --brand-primary-light: {{ $brand->darkActiveBgColor() }};
-            --sidebar-active-bg: {{ $darkFill }};
+            --sidebar-active-bg: {{ $brand->primary_color }};
+            --sidebar-active-text: #fff;
             --brand-text: {{ $brand->darkActiveTextColor() }};
             --bg-base: {{ $darkBody }};
             --bg-surface: {{ $darkSurface }};

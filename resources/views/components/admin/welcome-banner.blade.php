@@ -8,9 +8,7 @@
     banner acompanha automaticamente. Os tons já saem prontos em hex do
     PHP (em vez de CSS color-mix()) porque um stop de gradiente que o
     navegador não resolve invalida o background inteiro, fazendo o
-    degradê simplesmente não aparecer. No modo escuro o layout define
-    --admin-hero (o mesmo degradê, partindo do verde do menu lateral), que
-    tem prioridade sobre este.
+    degradê simplesmente não aparecer.
 --}}
 @props([
     'name',
@@ -25,7 +23,7 @@
 <div
     class="relative overflow-hidden rounded-2xl p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5"
     style="
-        background: var(--admin-hero, linear-gradient(135deg, {{ $stop0 }} 0%, {{ $stop35 }} 35%, {{ $stop65 }} 65%, {{ $stop100 }} 100%));
+        background: linear-gradient(135deg, {{ $stop0 }} 0%, {{ $stop35 }} 35%, {{ $stop65 }} 65%, {{ $stop100 }} 100%);
         color: #fff;
         border: 1px solid rgba(255, 255, 255, 0.12);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2), 0 2px 8px rgba(0, 0, 0, 0.08);
