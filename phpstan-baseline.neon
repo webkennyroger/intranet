@@ -235,12 +235,6 @@ parameters:
 			path: app/Models/Event.php
 
 		-
-			message: '#^Unsafe call to private method App\\Models\\SiteSetting\:\:darken\(\) through static\:\:\.$#'
-			identifier: staticClassAccess.privateMethod
-			count: 3
-			path: app/Models/SiteSetting.php
-
-		-
 			message: '#^Unsafe call to private method App\\Models\\SiteSetting\:\:fromHsl\(\) through static\:\:\.$#'
 			identifier: staticClassAccess.privateMethod
 			count: 1
@@ -264,8 +258,3 @@ parameters:
 			count: 1
 			path: app/Services/ActivityLogger.php
 
-		-
-			message: '#^Method Symfony\\Component\\HtmlSanitizer\\Visitor\\AttributeSanitizer\\AttributeSanitizerInterface@anonymous/Services/HtmlSanitizer\.php\:152\:\:getSupportedAttributes\(\) never returns null so it can be removed from the return type\.$#'
-			identifier: return.unusedType
-			count: 1
-			path: app/Services/HtmlSanitizer.php

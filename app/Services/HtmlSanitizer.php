@@ -211,7 +211,7 @@ class HtmlSanitizer
                 return null;
             }
 
-            public function getSupportedAttributes(): ?array
+            public function getSupportedAttributes(): array
             {
                 return ['src', 'style', 'class', 'data-type', 'data-checked', 'data-color', 'start', 'type', 'colspan', 'rowspan', 'colwidth'];
             }

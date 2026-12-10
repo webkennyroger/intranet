@@ -54,7 +54,7 @@ class SiteSetting extends Model
 
     public function primaryHoverColor(): string
     {
-        return static::darken($this->primary_color, 0.8);
+        return self::darken($this->primary_color, 0.8);
     }
 
     /**
@@ -76,9 +76,9 @@ class SiteSetting extends Model
 
         return [
             $baseColor,
-            static::darken($baseColor, 0.92),
-            static::darken($baseColor, 0.85),
-            static::darken($baseColor, 0.8),
+            self::darken($baseColor, 0.92),
+            self::darken($baseColor, 0.85),
+            self::darken($baseColor, 0.8),
         ];
     }
 
