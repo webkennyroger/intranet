@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\UserStatus;
+use App\Livewire\Site\Birthdays\BirthdaysIndex;
 use App\Models\User;
+use Livewire\Livewire;
 
 /*
  * Lista da página de Aniversariantes (abaixo do banner): usuários ATIVOS e
@@ -142,6 +144,69 @@ test('writes the month and the days in Portuguese even when the app locale is no
     $response->assertSee('Aniversariantes de março')
         ->assertSee('2 de março')
         ->assertDontSee('March');
+});
+
+test('lists the birthdays of the month chosen in the URL instead of the current month', function () {
+    $this->travelTo('2026-03-15 10:00:00');
+    User::factory()->create(['name' => 'Aniversariante de Marco', 'birth_date' => '1990-03-02']);
+    User::factory()->create(['name' => 'Aniversariante de Outubro', 'birth_date' => '1990-10-09']);
+
+    $response = $this->actingAs(User::factory()->create())->get(route('birthdays.index', ['mes' => 10]));
+
+    $response->assertOk()
+        ->assertSee('Aniversariantes de outubro')
+        ->assertSee('Aniversariante de Outubro')
+        ->assertSee('9 de outubro')
+        ->assertDontSee('Aniversariante de Marco');
+});
+
+test('only highlights today in the current month, not in another month with the same day', function () {
+    $this->travelTo('2026-03-15 10:00:00');
+    User::factory()->create(['name' => 'Aniversariante de Outubro', 'birth_date' => '1990-10-15']);
+
+    $html = $this->actingAs(User::factory()->create())->get(route('birthdays.index', ['mes' => 10]))->getContent();
+
+    expect($html)->toContain('Aniversariante de Outubro')
+        ->and(birthdayRowsMarkedAsToday($html))->toBe([]);
+});
+
+test('falls back to the current month when the month in the URL is not a number from 1 to 12', function (string $month) {
+    $this->travelTo('2026-03-15 10:00:00');
+    User::factory()->create(['name' => 'Aniversariante de Marco', 'birth_date' => '1990-03-02']);
+
+    $response = $this->actingAs(User::factory()->create())->get(route('birthdays.index', ['mes' => $month]));
+
+    $response->assertOk()
+        ->assertSee('Aniversariantes de março')
+        ->assertSee('Aniversariante de Marco');
+})->with(['zero' => '0', 'thirteen' => '13', 'negative' => '-1', 'text' => 'abc', 'decimal' => '3.5']);
+
+test('choosing a month in the selector changes the list, and a month out of range is ignored', function () {
+    $this->travelTo('2026-03-15 10:00:00');
+    User::factory()->create(['name' => 'Aniversariante de Marco', 'birth_date' => '1990-03-02']);
+    User::factory()->create(['name' => 'Aniversariante de Outubro', 'birth_date' => '1990-10-09']);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(BirthdaysIndex::class)
+        ->assertSee('Aniversariante de Marco')
+        ->call('selectMonth', 10)
+        ->assertSet('month', '10')
+        ->assertSee('Aniversariante de Outubro')
+        ->assertDontSee('Aniversariante de Marco')
+        ->call('selectMonth', 13)
+        ->assertSet('month', '10')
+        ->call('selectMonth', 0)
+        ->assertSet('month', '10');
+});
+
+test('the selector offers the twelve months, marking the chosen one', function () {
+    $this->travelTo('2026-03-15 10:00:00');
+
+    $html = $this->actingAs(User::factory()->create())->get(route('birthdays.index', ['mes' => 10]))->getContent();
+
+    expect(substr_count($html, 'wire:click="selectMonth('))->toBe(12)
+        ->and(substr_count($html, 'aria-pressed="true"'))->toBe(1)
+        ->and($html)->toMatch('/aria-label="Outubro"[^>]*aria-pressed="true"/s');
 });
 
 test('a guest is redirected to login from the birthdays page', function () {
