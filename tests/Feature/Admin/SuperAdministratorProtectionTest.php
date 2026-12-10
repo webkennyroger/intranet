@@ -16,7 +16,7 @@ use Spatie\Permission\Models\Role;
  *
  * @param  array<int, string>  $permissions
  */
-function actingAsUserManager(array $permissions = ['users.view', 'users.create', 'users.update', 'users.delete']): User
+function actingAsUserManager(array $permissions = ['users.view', 'users.update', 'users.delete']): User
 {
     test()->seed(AclSeeder::class);
 

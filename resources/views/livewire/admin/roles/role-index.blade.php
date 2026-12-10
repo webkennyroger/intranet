@@ -140,6 +140,8 @@
                             @foreach (array_keys($actionLabels) as $action)
                                 @php $permission = "{$moduleKey}.{$action}"; @endphp
                                 <td class="px-6 py-3 text-center">
+                                    {{-- Ação que o módulo não tem (ex.: criar usuário) fica sem caixa. --}}
+                                    @if (in_array($action, \App\Services\PermissionManager::actionsFor($moduleKey), true))
                                     <input
                                         type="checkbox"
                                         wire:model="selectedPermissions"
@@ -149,6 +151,7 @@
                                         class="w-4 h-4 rounded cursor-pointer disabled:cursor-not-allowed"
                                         style="accent-color: var(--admin-primary);"
                                     >
+                                    @endif
                                 </td>
                             @endforeach
                         </tr>

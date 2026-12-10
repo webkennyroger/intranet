@@ -29,9 +29,11 @@ class PermissionManager
 
     /**
      * Módulos administráveis do portal, na ordem em que aparecem na Matriz
-     * de Permissões. Cada chave gera 4 permissões ("{chave}.view" etc.).
+     * de Permissões. Cada chave gera as 4 permissões ("{chave}.view" etc.),
+     * exceto quando traz "actions" com a lista das que existem de fato (Usuários
+     * não cria ninguém no painel: eles entram pelo login institucional).
      *
-     * @return array<string, array{label: string, icon: string}>
+     * @return array<string, array{label: string, icon: string, actions?: array<int, string>}>
      */
     public static function modules(): array
     {
@@ -48,7 +50,7 @@ class PermissionManager
             'services' => ['label' => 'Serviços', 'icon' => 'sliders'],
             'council' => ['label' => 'Conselho Superior', 'icon' => 'user-tie'],
             'forum' => ['label' => 'Fórum', 'icon' => 'bullhorn'],
-            'users' => ['label' => 'Usuários', 'icon' => 'users'],
+            'users' => ['label' => 'Usuários', 'icon' => 'users', 'actions' => ['view', 'update', 'delete']],
             'appearance' => ['label' => 'Aparência', 'icon' => 'palette'],
             'activity-log' => ['label' => 'Histórico de Atividades', 'icon' => 'clock-rotate-left'],
         ];
@@ -65,12 +67,22 @@ class PermissionManager
         $permissions = ['roles.manage'];
 
         foreach (array_keys(self::modules()) as $module) {
-            foreach (self::ACTIONS as $action) {
+            foreach (self::actionsFor($module) as $action) {
                 $permissions[] = "{$module}.{$action}";
             }
         }
 
         return $permissions;
+    }
+
+    /**
+     * Ações que o módulo realmente tem (todas, salvo o que o módulo restringir).
+     *
+     * @return array<int, string>
+     */
+    public static function actionsFor(string $module): array
+    {
+        return self::modules()[$module]['actions'] ?? self::ACTIONS;
     }
 
     /**

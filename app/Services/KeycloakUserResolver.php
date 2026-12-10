@@ -99,7 +99,7 @@ class KeycloakUserResolver
     private function isPrivileged(User $user): bool
     {
         return $user->hasRole(PermissionManager::SUPER_ADMIN_ROLE)
-            || $user->hasAnyPermission(['roles.manage', 'users.create', 'users.update', 'users.delete']);
+            || $user->hasAnyPermission(['roles.manage', 'users.update', 'users.delete']);
     }
 
     /**

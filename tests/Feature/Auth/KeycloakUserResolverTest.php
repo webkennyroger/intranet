@@ -158,7 +158,7 @@ test('a custom role that manages users or roles counts as administrative power t
 
     expect(fn () => resolveKeycloakUser(['user' => ['email_verified' => false]]))
         ->toThrow(SsoAuthenticationException::class);
-})->with(['roles.manage', 'users.create', 'users.update', 'users.delete']);
+})->with(['roles.manage', 'users.update', 'users.delete']);
 
 test('an account with administrative power is linked by e-mail once Keycloak confirms the e-mail', function () {
     $this->seed(AclSeeder::class);

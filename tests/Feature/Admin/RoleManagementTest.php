@@ -76,6 +76,23 @@ test('the Super Administrador matrix is locked and cannot be changed', function 
         ->toBe(count(PermissionManager::inventory()));
 });
 
+test('the users module has no create permission, while every other module keeps its four', function () {
+    $inventory = PermissionManager::inventory();
+
+    expect($inventory)->not->toContain('users.create')
+        ->and($inventory)->toContain('users.view', 'users.update', 'users.delete')
+        ->and($inventory)->toContain('articles.view', 'articles.create', 'articles.update', 'articles.delete');
+});
+
+test('the permission matrix has no checkbox for creating users', function () {
+    actingAsRole('Super Administrador');
+
+    Livewire::test(RoleIndex::class)
+        ->assertSee('value="users.update"', false)
+        ->assertSee('value="articles.create"', false)
+        ->assertDontSee('value="users.create"', false);
+});
+
 test('savePermissions requires the roles.manage permission', function () {
     actingAsRole('Administrador');
     $role = Role::where('name', 'Defensor')->first();
