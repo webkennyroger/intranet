@@ -132,7 +132,10 @@ html.dark .site-dark-bg {
 
 /* Barra de rolagem do sidebar só aparece com o mouse em cima — some de
    novo quando o cursor sai, pra não ficar poluindo a tela o tempo todo. */
-.sidebar-card { scrollbar-color: transparent transparent; }
+/* A calha é reservada nas duas bordas (both-edges): mesmo invisível, a barra
+   ocupa espaço à direita, e sem isso o avatar e os itens do menu recolhido
+   ficavam deslocados para a esquerda do centro. */
+.sidebar-card { scrollbar-color: transparent transparent; scrollbar-width: thin; scrollbar-gutter: stable both-edges; }
 .sidebar-card:hover { scrollbar-color: var(--scrollbar-thumb) transparent; }
 .sidebar-card::-webkit-scrollbar-thumb { background: transparent; }
 .sidebar-card:hover::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }
