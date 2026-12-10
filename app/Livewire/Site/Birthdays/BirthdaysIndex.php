@@ -2,21 +2,17 @@
 
 namespace App\Livewire\Site\Birthdays;
 
-use App\Enums\UserStatus;
 use App\Models\BirthdayBanner;
-use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Página de aniversariantes: exibe o banner comemorativo do mês escolhido,
- * cadastrado no admin (se houver um publicado), e abaixo dele a lista dos
- * usuários que fazem aniversário naquele mês, a partir de `users.birth_date`.
- * Por padrão mostra o mês atual; o seletor de meses permite ver os outros 11
- * (o mês escolhido fica na URL, em `?mes=`).
+ * Página de aniversariantes: exibe só o banner comemorativo do mês escolhido,
+ * cadastrado no admin (se houver um publicado). Por padrão mostra o mês atual;
+ * o seletor de meses permite ver os outros 11 (o mês escolhido fica na URL, em
+ * `?mes=`).
  */
 class BirthdaysIndex extends Component
 {
@@ -45,25 +41,6 @@ class BirthdaysIndex extends Component
         return $month === false ? $today->month : $month;
     }
 
-    /**
-     * Usuários ativos (nem bloqueados nem excluídos) com aniversário no mês
-     * `$month`, ordenados pelo dia e, no mesmo dia, pelo nome. Quem não tem
-     * data de nascimento fica de fora. Só o dia e o mês aparecem na tela, e
-     * quem nasceu em 29/02 aparece em fevereiro de qualquer ano, com o dia 29.
-     *
-     * @return Collection<int, User>
-     */
-    private function birthdayUsers(int $month): Collection
-    {
-        return User::query()
-            ->where('status', UserStatus::Active)
-            ->whereMonth('birth_date', $month)
-            ->orderBy('name')
-            ->get(['id', 'name', 'birth_date'])
-            ->sortBy(fn (User $user): int => $user->birth_date->day)
-            ->values();
-    }
-
     public function render(): View
     {
         $today = today();
@@ -73,7 +50,6 @@ class BirthdaysIndex extends Component
             'banner' => BirthdayBanner::where('month', $month)
                 ->where('is_published', true)
                 ->first(),
-            'birthdayUsers' => $this->birthdayUsers($month),
             'today' => $today,
             'selectedMonth' => $month,
             'monthName' => mb_strtolower(BirthdayBanner::monthNames()[$month]),
